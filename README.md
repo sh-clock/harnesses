@@ -1,0 +1,19 @@
+# Harnesses
+
+Test programs that check the Silent Hill 1 recreations ([PoC](https://github.com/sh-clock/PoC), [wallpaper](https://github.com/sh-clock/wallpaper), [tools](https://github.com/sh-clock/tools)) against the original game. One folder per harness, each with its own README. Folders do not depend on each other.
+
+| Folder | What it does | Needs |
+|---|---|---|
+| [`cutscene-emulator`](cutscene-emulator) | Runs the disc's own machine code for every cutscene and logs step, timer, camera, animations, fades, text, sounds and drive commands per game tick. Also traces the port in the same format and compares the two. | disc files, decomp, swanstation |
+| [`cutscene-walk`](cutscene-walk) | Links the port's own source into small programs that ask one question each (camera per tick, waits, scenes that never end, ...). `truth/` compiles the decomp's cutscene drivers for the host. | PoC checkout, decomp |
+
+References, by environment variable:
+
+| Variable | Meaning |
+|---|---|
+| `SH1_DECOMP` | checkout of [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp) (GPL) |
+| `SWAN` | checkout of [swanstation](https://github.com/libretro/swanstation) (GPL-3.0) |
+| `SEM` | `tools/driver_semantics.json` of the PoC checkout under test |
+| `RIP` | folder with the files of the US disc (`1ST/`, `VIN/`, `ANIM/`, ...). No game data is stored here |
+
+To add a harness: a new folder with a distinct name, a README that says what question it answers and how to run it, and a row in the table above.
