@@ -25,6 +25,8 @@ python3 all.py OUTDIR [NAME...]                     # every cutscene; SEM=path o
 | `E_VB` | vblanks per tick. `2` (default) is the port's fixed rate. `0` lets the original take the time it needs |
 | `E_PRE` | events that run first in the same boot, `f,g`. Some scenes use files or characters an earlier one loaded |
 | `E_FLAGS` | event flags to set, `n,n`. The finale picks its ending from them |
+| `E_YES=1` | answer questions with the first choice (AQSH1); `all.py` sets it |
+| `TICKS` | longest run of `all.py`, default 15000 |
 | `E_CD=0` | the drive answers at once |
 | `E_POINT`, `E_NPCS=1`, `E_WARM`, `E_TIMER`, `E_CALLS=f,g`, `E_ATTR=1` | map point, keep the map's enemies, ticks of play before the event, timer symbol, trace calls, log volume changes |
 
@@ -36,6 +38,8 @@ python3 all.py OUTDIR [NAME...]                     # every cutscene; SEM=path o
 bash port_state.sh /path/to/PoC $EMU/port                       # the port's own program with the same trace added
 cd RUNDIR && E_STATE=out.txt $EMU/port --glb ROOM.glb --cutscene CHRC --audio-dump /dev/null --audio-seconds 90
 python3 cmpanim.py chrc.txt out.txt [-v]                        # animation statuses, step by step
+python3 cmpanim2.py chrc.txt out.txt [CHARA_ID]                 # the same per actor over the whole scene, whatever step a change falls in
+RUN=RUNDIR ENG=OUTDIR bash port_all.sh $EMU/port OUTDIR2 [NAME...]   # every cutscene in its own room (SECS = length)
 ```
 
 ## What is original and what is not

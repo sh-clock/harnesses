@@ -9,7 +9,7 @@ def timer(m,f,fn):
     for x in re.findall(r'\bg_Cutscene_Timer\w*\b',t): c[x]=c.get(x,0)+1
     return max(c,key=c.get) if c else ''
 # events that load the files or characters a scene uses, and therefore run first in the same boot
-PRE={('CAFE2',0):'MapEvent_CafeCutscene',('NURSE2',0):'func_800D725C',('AMUSE2',0):'func_800E558C',('AMUSE2B',0):'func_800E558C',('AQRM',1):'func_800D2F74',('AQSH1',0):'func_800D1FF0',('PARK',1):'func_800E1D50',('PARK',3):'func_800E1D50,func_800E219C',('PARK',2):'func_800E1D50,func_800E219C'}
+PRE={('CAFE2',0):'MapEvent_CafeCutscene',('NURSE2',0):'func_800D725C',('AMUSE2',0):'func_800E558C',('AMUSE2B',0):'func_800E558C',('AQRM',0):'func_800D1FF0,func_800D2408',('AQRM',1):'func_800D1FF0,func_800D2408,func_800D2F74',('AQSH1',0):'func_800D1FF0',('PARK',1):'func_800E1D50',('PARK',3):'func_800E1D50,func_800E219C',('PARK',2):'func_800E1D50,func_800E219C'}
 # the finale: the event functions around its drivers (map7_s03_3.c:5256-5665); 449 = Cybil lives, 391 = Kaufmann has the vial
 VIAL='391'
 FIN=[('FIN_bad','func_800E3390','',''),('FIN_cybil','func_800E3390','449',''),('FIN_vial','func_800E3390',VIAL,''),('FIN_cybil_vial','func_800E3390','449,'+VIAL,''),
@@ -25,7 +25,7 @@ if __name__=='__main__':
         for i,g in enumerate(e['fnGroups']):
             m=g['overlay']; f,fn=g['fn'].split(':')
             if g.get('dispatch')=='sequential' or m=='MAP7_S03': continue
-            env=dict(os.environ); t=timer(m,f,fn)
+            env=dict(os.environ,E_YES='1'); t=timer(m,f,fn)
             if t: env['E_TIMER']=t
             if (n,i) in PRE: env['E_PRE']=PRE[n,i]
             run(m,fn,f'{O}/{n}.{i}.txt',env,f'{n} {i}')

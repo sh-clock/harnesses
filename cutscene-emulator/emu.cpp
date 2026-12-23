@@ -142,7 +142,7 @@ static int ftype(int i) { string b = base(i); size_t d = b.rfind('.'); if (d != 
 static string stem(string b) { size_t d = b.find('.'); return d == string::npos ? b : b.substr(0, d); }
 static u32 enc(const string& n, int o) { u32 v = 0; for (int i = 0; i < 4 && o + i < (int)n.size(); i++) v |= (u32)(n[o + i] - 32) << 6 * i; return v; }
 static void install() {
-    H("Fs_GetFileName", strcpy((char*)mem(A0), base(A1).c_str())) H("Fs_GetFileInfoName", strcpy((char*)mem(A0), base((A1 - S("g_FileTable")) / 12).c_str())) H("Fs_EncodeFileName", string n = stem(cstr(A2)); wr32(A0, enc(n, 0)); wr32(A1, enc(n, 4)))
+    H("Fs_GetFileName", strcpy((char*)mem(A0), A1 < files.size() ? base(A1).c_str() : "?")) H("Fs_GetFileInfoName", strcpy((char*)mem(A0), base((A1 - S("g_FileTable")) / 12).c_str())) H("Fs_EncodeFileName", string n = stem(cstr(A2)); wr32(A0, enc(n, 0)); wr32(A1, enc(n, 4)))
     H("Fs_FindNextFile", string n = stem(cstr(A0)); int f = -1; for (int i = A2; i < (int)files.size(); i++) if (ftype(i) == (s32)A1 && stem(base(i)) == n) { f = i; break; } V0 = f)
     H("Fs_FindNextFileOfType", int d = (s32)A2 < 0 ? -1 : 1, c = A1 + d, f = -1, m = files.size(); for (int i = 0; i < m; i++) { if ((u32)c >= (u32)m) c = d < 0 ? m - 1 : 0; if (ftype(c) == (s32)A0) { f = c; break; } c += d; } V0 = f)
     H("Fs_DecryptOverlay", u32 k = 0; for (int i = 0; i < (s32)A2 >> 2; i++) { k = (k + 0x01309125) * 0x03A452F7; wr32(A0 + 4 * i, rd32(A1 + 4 * i) ^ k); })
