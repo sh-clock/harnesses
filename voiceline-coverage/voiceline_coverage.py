@@ -230,6 +230,24 @@ def corpus(sem, rooms, audio, voice):
                 if isinstance(b.get("at"), (int, float))]
         info["floorS"] = max(max(ats) if ats else 0,
                                voice_floor(voice, dms))
+        # W149: the MESSAGE-PAGE hold — the engine's message gates hold the
+        # steps for the SUM of the page ~J timers (Event_DisplayMapMsgWithAudio
+        # blocks the step while the page lives, events_util.c:564-576; the
+        # page duration IS its own ~J(n.n) timer, map_msg.c:159-187 +
+        # text_draw.c:802-841), INDEPENDENT of the DMS cutscene timer cap:
+        # the capS floor never covers the dialogue wall (the E2E proof:
+        # HSPTL4 cap 46 s vs ~104 s of page timers — the walk truncated at
+        # 85 s with 6 lines "missing"; HIDDEN1 capS 0 vs ~59.5 s of pages
+        # + a 1.5 s Event_WaitTimer; LAST12 37/43 at 60 s -> 43/43 at 300 s).
+        # The budget must cover BOTH clocks — the DMS timeline AND the
+        # message-gated dialogue wall.
+        pageS = 0.0
+        for m in drv.get("msgs", []):
+            for pg in (m.get("pages") or []):
+                mm = re.search(r"~J[012]\((\d+(?:\.\d+)?)\)", pg)
+                if mm:
+                    pageS += float(mm.group(1))
+        info["pageS"] = pageS
     return out
 
 
@@ -244,6 +262,10 @@ def budget_seconds(info):
     (LAST5: bgm_crossfade_test.py:124's 400 s) — clamped under the
     binary's 600-s limit."""
     b = max(info.get("capS", 0) * 1.2 + 30.0, 60.0)
+    # W149: the message-gated dialogue wall — the pages' own ~J timers
+    # (the engine's two independent clocks: the DMS timer cap never
+    # bounds the message holds — see the enumeration cite above)
+    b = max(b, info.get("pageS", 0.0) + 30.0)
     b = max(b, info.get("floorS", 0) + 20.0)
     b = max(b, KNOWN_SITE_FLOOR.get(info.get("name", ""), 0) + 20.0)
     b = max(b, CHAIN_FLOOR.get(info.get("name", ""), 0))
