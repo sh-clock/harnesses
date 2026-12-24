@@ -6,6 +6,7 @@ Test programs that check the Silent Hill 1 recreations ([PoC](https://github.com
 |---|---|---|
 | [`cutscene-emulator`](cutscene-emulator) | Runs the disc's own machine code for every cutscene and logs step, timer, camera, animations, fades, text, sounds and drive commands per game tick. Also traces the port in the same format and compares the two. | disc files, decomp, swanstation |
 | [`cutscene-walk`](cutscene-walk) | Links the port's own source into small programs that ask one question each (camera per tick, waits, scenes that never end, ...). `truth/` compiles the decomp's cutscene drivers for the host. | PoC checkout, decomp |
+| [`bgm-xa-duck`](bgm-xa-duck) | Steps the engine's own BGM master smoothing (the voice-line duck to 24/40 and the restore to 40/40) beside the port's shipped law and compares both the settling tick and the value. | PoC checkout (optional), a C compiler |
 
 References, by environment variable:
 
