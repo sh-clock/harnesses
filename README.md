@@ -6,6 +6,7 @@ Test programs that check the Silent Hill 1 recreations ([PoC](https://github.com
 |---|---|---|
 | [`cutscene-emulator`](cutscene-emulator) | Runs the disc's own machine code for every cutscene and logs step, timer, camera, animations, fades, text, sounds and drive commands per game tick. Also traces the port in the same format and compares the two. | disc files, decomp, swanstation |
 | [`cutscene-walk`](cutscene-walk) | Links the port's own source into small programs that ask one question each (camera per tick, waits, scenes that never end, ...). `truth/` compiles the decomp's cutscene drivers for the host. | PoC checkout, decomp |
+| [`voiceline-coverage`](voiceline-coverage) | Boots every cutscene of the corpus through the port's own headless walk and diffs the voicelines that fired against the ones the port's own tables say must fire (the message-gated `audioCmds` + every DMS-bearing `SD_Call` XA site), fresh-built from the rip or from a staged GLB vintage. NURSE1 and LAST5 get full E2E probes. | PoC checkout, game rip, decomp |
 
 References, by environment variable:
 
