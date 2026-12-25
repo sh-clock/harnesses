@@ -58,13 +58,25 @@ int main(void) {
     printf("tick_fire=%d tick_32=%d tick_33=%d (xa_active=%d timer=%.2f) tick_36=%d tick_37=%d\n",
            g_obs_fire, g_obs_32, g_obs_33, g_obs_xa_at_33, g_obs_t_at_33, g_obs_36, g_obs_37);
     int fails = 0;
-    if (g_obs_33 - g_obs_fire > 2) {
-        printf("[FAIL] case 33 VFX delayed %d ticks (%.2f s) after SD_Call(4702)\n",
-               g_obs_33 - g_obs_fire, (g_obs_33 - g_obs_fire) / 30.0);
-        fails++;
-    } else {
-        printf("[PASS] case 33 VFX fired %d tick(s) (%.3f s) after SD_Call(4702)\n",
-               g_obs_33 - g_obs_fire, (g_obs_33 - g_obs_fire) / 30.0);
+    /* W166: the ENGINE's own window — the VFX fires at the load walk's
+     * EnableAudio (sd_call.c:965-976), NOT at the fire: the fire's SYNC
+     * xaAudioIdx set (:840) closes at the queued stop walk's Cleanup
+     * (:1127; fade+Mute+PauseDisc+Cleanup), then the 8-state load walk
+     * (Initialize..EnableAudio) re-opens it — 11..16 ticks after the
+     * SD_Call. The 1-tick "pending" model was the reviewer-pinned
+     * approximation; the pre-fix 285-tick (8.5 s) hold was the bug. */
+    {
+        int delay = g_obs_33 - g_obs_fire;
+        if (delay < 11 || delay > 16) {
+            printf("[FAIL] case 33 VFX delayed %d ticks (%.2f s) after "
+                   "SD_Call(4702) — outside the engine's teardown+load "
+                   "window (11..16)\n", delay, delay / 30.0);
+            fails++;
+        } else {
+            printf("[PASS] case 33 VFX fired %d ticks (%.3f s) after "
+                   "SD_Call(4702) — inside the engine's teardown+load "
+                   "window\n", delay, delay / 30.0);
+        }
     }
     if (g_obs_xa_at_33 != 1) {
         printf("[FAIL] 4702 NOT active when case 33 VFX fires!\n");
