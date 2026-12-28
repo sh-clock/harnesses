@@ -1,0 +1,891 @@
+#!/usr/bin/env python3
+"""census.py — CENSUS_W207: THE ALL-CUTSCENE CENSUS HARNESS.
+
+THE QUESTION (the owner's standing demand): "You must sequentially go
+through all cutscenes in order, MANY still have missing content and
+missing animations and sounds... ALL cutscenes need to be played exactly
+how the ps1 would."  Which of the 44 disc cutscenes is missing what,
+walked through THE PORT ITSELF (the port's own walk is the test subject)?
+
+THE WALK SURFACE (the correction is load-bearing, verified empirically):
+  The task's stated form was
+      fog_poc --cutscene NAME --input <repo>/input --duration <DMS total>
+              --shot t=0,file=/dev/null
+  --shot t=0 does NOT walk: the deterministic stills path fast-forwards
+  the playback session `while (tSim < shots[i].t - 1e-12)` (sh1_main.c in
+  the PoC, the shots loop) — at t=0 ZERO ticks run (probed: 0
+  [steptrace] rows, instant exit), and --duration is realtime/benchmark-
+  only there (its own --help text: "auto-quit realtime/benchmark at track
+  time S"; the shots loop never reads A.duration).  The harness therefore
+  keeps the task's exact flag SHAPE — --duration <the DMS total seconds>
+  AND --shot — but puts the walk budget in the SHOT TIME:
+      fog_poc --cutscene NAME --input <input dir> --duration <DMS s @30>
+              --shot t=<budget>,file=/dev/null
+  which is the same engine-faithful deterministic fast-forward the PoC's
+  own gates use (bgm_crossfade_test.py boots cutscenes with
+  `--shot t=<secs>`).  Each whole tick advances the port's own DMS walk
+  (playback_step -> the W181 per-step cadence grid), with no per-frame
+  rendering (one /dev/null frame at the end) — a 1800-second session
+  walks in ~1-5 wall seconds, so all 44 fit easily inside the task's
+  per-cutscene timeout.
+
+THE TRACE TOGGLES (every one documented with its source site):
+  FOGPOC_STEPTRACE=1  the per-tick [steptrace] row
+                     (src/sh1_dms.c, the semStep walk top: "step= fn=
+                     timer= msgIdx= audioIdx="; the legacy walk's own
+                     second site near the bottom).
+  FOGPOC_CUTTRACE=1   the [cuttrace]/[cutscene] step prints' gate
+                     (sh1_dms_step_trace(): verbose || FOGPOC_CUTTRACE,
+                     src/sh1_dms.c ~:222) — the SetState prints, the
+                     READ-PAST fire note, the player-status writes.
+  FOGPOC_VERBOSE=1   the LOG_DBG tier (sh1_main.c g_verbose, the env
+                     twin of --verbose) — WITHOUT it the
+                     "[cutscene] msg N starts at step S" and the
+                     "[audio] dialogue XA fires/no payload staged" rows
+                     are NEVER printed (they are LOG_DBG, sh1_audio.c /
+                     sh1_dms.c) and a census would falsely report every
+                     cutscene as missing all dialogue.
+
+THE VINTAGE (the sibling-checkout shield): the census COPIES the binary
++ input/ + the default room GLB into $WORK/vintage/ and runs everything
+from that directory (cwd = the vintage, --input = the vintage's input).
+The shared PoC checkout can be re-branched by sibling agents mid-run
+(this happened while writing the harness); the census must not be
+perturbed by it, and the report must name the exact binary it walked.
+The vintage's input/anim is verified byte-identical to $RIP/ANIM (the
+44-file corpus) before any walk.
+
+THE ENGINE-SIDE TRUTH: tools/driver_semantics.json of the PoC checkout
+(the decomp-derived tables).  Per cutscene the report puts the walk's
+actuals beside the table's expecteds and the DIFF column is the census's
+output.  Scoping: rows are filtered to the PRIMARY overlay (the
+fnGroups[0] overlay — NURSE1's tables carry the map7_s01 walk plus its
+map7_s02 twin; the standalone walk arms the primary), with the
+out-of-scope twin count reported separately.
+
+USAGE
+  python3 census.py [--only NAME,...] [--out DIR] [--budget S]
+                    [--budget2 S] [--timeout S] [--jobs N]
+                    [--keep-vintage]
+  Env: POC   (default /home/z/projects/SH/work/PoC)
+       RIP   (default /home/z/projects/SH/work/sh1_assets)
+       SEM   (default $POC/tools/driver_semantics.json)
+       WORK  (default /tmp/census_w207; build artifacts, never committed)
+Exit 0 = every cutscene walked and parsed (the GAPS themselves are the
+census's finding, not a harness failure); 1 = a harness-level failure
+(missing binary, bad vintage, a TIMEOUT/CRASH row, an unparseable walk).
+
+Writes: $WORK/vintage/ (the snapshot), $WORK/logs/<NAME>.{probe,walk}.log,
+        $WORK/census.json, $WORK/census.csv, $WORK/census_report.md.
+"""
+import argparse
+import concurrent.futures as cf
+import csv
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+# ---------------------------------------------------------------- env ----
+POC = os.environ.get("POC", "/home/z/projects/SH/work/PoC")
+RIP = os.environ.get("RIP", "/home/z/projects/SH/work/sh1_assets")
+SEM = os.environ.get("SEM") or os.path.join(
+    POC, "tools", "driver_semantics.json")
+ANIM_TAB = os.path.join(POC, "tools", "cutscene_anim_status.json")
+ROOM_TAB = os.path.join(POC, "tools", "room_cutscene_table.json")
+WORK = os.environ.get("WORK", "/tmp/census_w207")
+
+XA_MIN = 4096          # sd_call.c's XA play family floor (id >= 4096)
+GSD_ROWS = 727         # gSDXATable row count — the read-past tail filter
+
+# ------------------------------------------------------------ regexes ----
+# the probe's DMS stats line (sh1_dms.c, the loader's staging print):
+#   "[cutscene] input/anim/DWSTWY.DMS: 1 segments, 203 playback frames
+#    (6.77 s @30), origin (...), camera 203 kf / 0 holds, 3 actors:
+#    NAME(12 kf/3 holds) ..."
+STAGE_RE = re.compile(
+    r"\[cutscene\] (\S+): (\d+) segments, (\d+) playback frames "
+    r"\(([0-9.]+) s @30\).*camera (\d+) kf / (\d+) holds, (\d+) actors?: ?(.*)")
+ARMWALL_RE = re.compile(
+    r"camera track active, rate \d+ playback frames / s "
+    r"\(total ([0-9.]+) s wall\)")
+STAGED_N_RE = re.compile(r"\[cutscene\] (\d+) cutscene\(s\) staged")
+ACTOR_RE = re.compile(r"(\S+)\((\d+) kf/(\d+) holds\)")
+SEMARMS_RE = re.compile(
+    r"\[cutscene\] driver SEMANTICS armed(?: \(W122 walk:|\s+from the COMPILED"
+    r" tables \()[^)]*\)")
+NOAUDIOPROG_RE = re.compile(r"\[audio\] NO cutscene program for (\S+)")
+
+# the walk's events
+STEPTRACE_RE = re.compile(
+    r"\[steptrace\] step=(-?\d+) fn=(-?\d+) timer=(-?[0-9.]+) "
+    r"msgIdx=(-?\d+) audioIdx=(-?\d+)")
+END_RE = re.compile(
+    r"\[cutscene\] driver walk: the DEFAULT clause — the cutscene END "
+    r"\(step (-?\d+)\)")
+MSGSTART_RE = re.compile(r"\[cutscene\] msg (\d+) starts at step (-?\d+)")
+XA_FIRE_RE = re.compile(r"\[audio\] dialogue XA fires: sfxId (\d+)")
+XA_DATA_RE = re.compile(r"\[audio\] dialogue XA sfxId (\d+): no payload staged")
+XA_READPAST_RE = re.compile(
+    r"\[cuttrace\] the READ-PAST fire: audioCmds\[(\d+)\] = (\d+)")
+SETSTATE_RE = re.compile(
+    r"\[cutscene\] step (-?\d+): (\S+) SetState (\d+) \(Chara_AnimStateSet")
+SETSTATE_ARMED_RE = re.compile(
+    r"\[cutscene\] step (-?\d+): PLAYER SetState (\d+) ARMED")
+SETSTATE_GATE_RE = re.compile(
+    r"\[cutscene\] step (-?\d+): the playback-end gate PASSES "
+    r"\(Player_AnimPlaybackStateGet\(\) == End\) — PLAYER SetState (\d+) fires")
+NPCSETSTATE_RE = re.compile(
+    r"\[cutscene\] t=[0-9.]+: NPC(\d+) SetState (\d+) \(the generated "
+    r"npcSetState row")
+PLSTATUS_RE = re.compile(
+    r"\[cuttrace\] step (-?\d+): the player's status (\d+)")
+STATUS_INCDEC_RE = re.compile(
+    r"\[cutscene\] step (-?\d+): ModelAnim_Status(Increment|Decrement)"
+    r"\(&NPC_CHARA\((\d+)\)")
+SFX_FIRE_RE = re.compile(r"\[sfx\] (\d+) fires \(SdVoKeyOn")
+SFX_DIRECT_RE = re.compile(r"\[sfx\] (\d+): the DIRECT radio form")
+SFX_PITCH_RE = re.compile(r"\[sfx\] (\d+): the PITCH form")
+SFX_REJECT_RE = re.compile(r"\[sfx\] (\d+) REJECT")
+SFX_STOP_RE = re.compile(r"\[sfx\] SFX (\d+) stop:")
+SDCALL_RE = re.compile(r"\[audio\] SD_Call\((\d+)\): the XA stop task arms")
+SKIP_RESET_RE = re.compile(r"\[cutscene\] step (-?\d+): the SKIP")
+
+
+def xa_family(i):
+    """The XA play family: id >= 4096 with a live gSDXATable row (the
+    read-past tail — e.g. UFO2's 9315, row 1123 of 727 — is excluded)."""
+    return i is not None and i >= XA_MIN and (i & 0xFFF) < GSD_ROWS
+
+
+# ------------------------------------------------------------- vintage ----
+def md5(path):
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def git_head(path):
+    try:
+        return subprocess.run(
+            ["git", "-C", path, "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=30
+        ).stdout.strip()
+    except Exception:                                    # noqa: BLE001
+        return "unknown"
+
+
+def build_vintage(work, log):
+    """The snapshot: binary + input/ + the default room GLB, in its own
+    directory.  Runs are cwd'd here so a sibling checkout of the shared
+    PoC tree mid-run cannot perturb the census."""
+    vin = os.path.join(work, "vintage")
+    if os.path.isdir(os.path.join(vin, "fog_poc")):
+        log("vintage already present (%s) — reusing" % vin)
+        return vin
+    os.makedirs(vin, exist_ok=True)
+    t0 = time.time()
+    shutil.copy2(os.path.join(POC, "fog_poc"), vin)
+    shutil.copytree(os.path.join(POC, "input"),
+                    os.path.join(vin, "input"),
+                    ignore=shutil.ignore_patterns("SND"),
+                    dirs_exist_ok=True)
+    # the camdat default scene (the boot's models[0].file room GLB) —
+    # the standalone walk boots the default room; without it the boot
+    # has no scene to render its single /dev/null frame into
+    for cand in ("THRF9FD.glb",):
+        src = os.path.join(POC, cand)
+        if os.path.isfile(src):
+            shutil.copy2(src, vin)
+    # the corpus cross-check: the vintage's anim == the rip's ANIM
+    rip = sorted(f for f in os.listdir(os.path.join(RIP, "ANIM"))
+                 if f.endswith(".DMS"))
+    vint = sorted(f for f in os.listdir(os.path.join(vin, "input", "anim"))
+                  if f.endswith(".DMS"))
+    if rip != vint:
+        raise SystemExit("FATAL: vintage input/anim != $RIP/ANIM "
+                         "(%d vs %d files)" % (len(vint), len(rip)))
+    bad = [f for f in rip
+           if md5(os.path.join(RIP, "ANIM", f)) !=
+           md5(os.path.join(vin, "input", "anim", f))]
+    if bad:
+        raise SystemExit("FATAL: vintage DMS md5 mismatch vs the rip: %s"
+                         % ", ".join(bad))
+    log("vintage built in %.1fs (binary md5 %s, 44 DMS == the rip, "
+        "PoC HEAD %s)" % (time.time() - t0, md5(os.path.join(vin, "fog_poc"))
+                          [:12], git_head(POC)))
+    return vin
+
+
+# ---------------------------------------------------------- the tables ----
+def load_truth():
+    """The engine-side truth per cutscene, from the PoC's own
+    decomp-derived tables (driver_semantics.json + the anim-status table
+    + the room table for context)."""
+    sem = json.load(open(SEM))
+    anims = json.load(open(ANIM_TAB))
+    rooms = json.load(open(ROOM_TAB))
+    truth = {}
+    for name, a in sem["drivers"].items():
+        fgs = a.get("fnGroups") or []
+        primary = (fgs[0].get("overlay") if fgs and
+                   fgs[0].get("overlay") else
+                   ((a.get("overlays") or ["?"])[0]))
+        def in_scope(rows):
+            return [r for r in (rows or [])
+                    if (r.get("overlay") or primary) == primary]
+        msgs_all = a.get("msgs") or []
+        msgs = in_scope(msgs_all)
+        # the expected XA set: the voiceline-coverage law (the reviewed
+        # sibling harness) — the BIN array entries of the in-scope msgs,
+        # dedup in order, plus the XA-family sfxCalls ids
+        cmds = []
+        for m in msgs:
+            for c in (m.get("audioCmds") or []):
+                if c not in cmds:
+                    cmds.append(c)
+        sfx = in_scope(a.get("sfxCalls"))
+        xasfx = []
+        for s in sfx:
+            i = s.get("sfxId", 0)
+            if xa_family(i) and i not in xasfx:
+                xasfx.append(i)
+        exp_xa = [c for c in cmds if xa_family(c)] + xasfx
+        # the steps the driver's switch owns (in-scope rows, steps >= 0)
+        steps = set()
+        for k in ("msgs", "sfxCalls", "charaStates", "animFlags",
+                  "stepInc", "stepSet", "stepReset", "fades", "spawns",
+                  "spawns2", "timerSteps", "waits", "crossfades",
+                  "flagWrites", "lightIntensities", "lensFlares",
+                  "timerC6s", "lightOrbits", "smokeStages", "falls",
+                  "dmsReads", "vibPlays", "rumbles", "machineSets",
+                  "worldEnvPairs", "newSongs", "songChanges", "ufoSpawns",
+                  "fireStarts", "fireKills", "heroRotYs", "humLoops",
+                  "lookAtPointAlts", "lightSets", "lightOrbitParams",
+                  "charaMaterialSets", "charaTransparents", "charaClears",
+                  "bloodSplashes", "bloodPools", "bloodClears",
+                  "sfxPoses", "dmsLoads", "dmsIndexWrites", "fxFlags",
+                  "awaitAnims", "audioGates", "timerSets", "animTimers",
+                  "gaps", "loadBranches", "weathers", "boneCams",
+                  "camSets", "camShifts"):
+            for r in in_scope(a.get(k)):
+                s = r.get("step")
+                if isinstance(s, int) and s >= 0:
+                    steps.add((r.get("fnGroup", 0), s))
+        # the skip-gate target steps join the owned range (the skip
+        # itself walks them on a press; the headless walk never presses,
+        # but the RANGE is the driver's own)
+        for r in in_scope(a.get("skipGates")):
+            for s in (r.get("stepLo"), r.get("stepHi"),
+                     r.get("target")):
+                if isinstance(s, int) and s >= 0:
+                    steps.add((r.get("fnGroup", 0), s))
+        at = anims.get(name) or {}
+        arows = [r for r in (at.get("rows") or [])
+                 if r.get("status", -1) is not None and r["status"] >= 0]
+        truth[name] = {
+            "primaryOverlay": primary,
+            "overlays": a.get("overlays") or [],
+            "msgsAll": len(msgs_all),
+            "msgs": len(msgs),
+            "msgsOutOfScope": len(msgs_all) - len(msgs),
+            "msgRows": [(m.get("msgIdx"), m.get("step"),
+                         len(m.get("pages") or [])) for m in msgs],
+            "pages": sum(len(m.get("pages") or []) for m in msgs),
+            "expXa": exp_xa,
+            "sfxCalls": [(s.get("sfxId"), s.get("form"))
+                         for s in sfx],
+            "sfxCallsAll": len(a.get("sfxCalls") or []),
+            "charaStates": len(in_scope(a.get("charaStates"))),
+            "charaStatesAll": len(a.get("charaStates") or []),
+            "animRows": len(arows),
+            "npcSetStates": len(at.get("npcSetStates") or []),
+            "camRows": (len(in_scope(a.get("camSets"))) +
+                        len(in_scope(a.get("camShifts"))) +
+                        len(in_scope(a.get("boneCams")))),
+            "endMarkers": len(in_scope(a.get("stepReset"))),
+            "fnGroups": len(fgs),
+            "truthSteps": sorted(steps),
+        }
+    # the authored-room context (room_cutscene_table.json)
+    for ov, rows in (rooms.get("overlays") or {}).items():
+        if isinstance(rows, dict):
+            rows = list(rows.values())
+        for r in rows or []:
+            n = (r.get("dms") or "").replace(".DMS", "")
+            if n in truth and "room" not in truth[n]:
+                truth[n]["room"] = ov
+    return truth
+
+
+# ------------------------------------------------------------- walking ----
+def run_one(binpath, cwd, name, dms_s, shot_t, timeout):
+    """One fog_poc invocation.  Returns (rc, stdout, stderr, timed_out)."""
+    env = dict(os.environ)
+    env["FOGPOC_STEPTRACE"] = "1"
+    env["FOGPOC_CUTTRACE"] = "1"
+    env["FOGPOC_VERBOSE"] = "1"
+    env.pop("FOGPOC_CUTSKIP", None)
+    cmd = [binpath, "--cutscene", name, "--input", "input",
+           "--duration", ("%.2f" % dms_s) if dms_s else "0",
+           "--shot", "t=%d,file=/dev/null" % shot_t]
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, timeout=timeout,
+                           capture_output=True, text=True,
+                           errors="replace")
+        return p.returncode, p.stdout or "", p.stderr or "", False
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"")
+        err = (e.stderr or b"")
+        if isinstance(out, bytes):
+            out = out.decode("utf-8", "replace")
+        if isinstance(err, bytes):
+            err = err.decode("utf-8", "replace")
+        return None, out, err, True
+
+
+def parse_probe(out, name):
+    d = {}
+    for m in STAGE_RE.finditer(out):
+        dms_path = m.group(1)
+        stem = re.sub(r"\.(DMS|dms)$", "",
+                      os.path.basename(dms_path).split("/")[-1])
+        if stem.upper() != name.upper():
+            continue                      # a chain swap's staging line
+        d["dmsFile"] = dms_path
+        d["segments"] = int(m.group(2))
+        d["frames"] = int(m.group(3))
+        d["dmsS"] = float(m.group(4))
+        d["camKf"] = int(m.group(5))
+        d["camHolds"] = int(m.group(6))
+        d["actorCount"] = int(m.group(7))
+        d["actors"] = ACTOR_RE.findall(m.group(8))
+    m = ARMWALL_RE.search(out)
+    d["armWallS"] = float(m.group(1)) if m else None
+    m = STAGED_N_RE.search(out)
+    d["stagedCount"] = int(m.group(1)) if m else None
+    d["noAudioProgram"] = bool(NOAUDIOPROG_RE.search(out))
+    return d
+
+
+def parse_walk(out, err):
+    """The walk's events — every count from the walk's OWN trace rows."""
+    steps = []                        # (step, fn) per tick, in order
+    for m in STEPTRACE_RE.finditer(err):
+        steps.append((int(m.group(1)), int(m.group(2))))
+    ended = None
+    end_step = None
+    for m in END_RE.finditer(out):
+        ended = True
+        end_step = int(m.group(1))
+    # dedup (msgIdx, step): a re-armed walk (the arm chain runs twice on
+    # this surface — the boot arm + the shot re-arm) prints each msg row
+    # once per arm; the COVERAGE is the distinct pairs
+    msgs = sorted({(int(a), int(b))
+                   for a, b in MSGSTART_RE.findall(out)})
+    xa_fired = [int(a) for a in XA_FIRE_RE.findall(out)]
+    xa_data = [int(a) for a in XA_DATA_RE.findall(out)]
+    readpast = [(int(a), int(b)) for a, b in XA_READPAST_RE.findall(out)]
+    setstates = []
+    for m in SETSTATE_RE.finditer(out):
+        setstates.append((int(m.group(1)), m.group(2), int(m.group(3))))
+    setstates += [(int(a), "PLAYER", int(b))
+                  for a, b in SETSTATE_ARMED_RE.findall(out)]
+    setstates += [(int(a), "PLAYER", int(b))
+                  for a, b in SETSTATE_GATE_RE.findall(out)]
+    npcsetstates = [(int(a), int(b)) for a, b in
+                    NPCSETSTATE_RE.findall(out)]
+    plstatus = [(int(a), int(b)) for a, b in PLSTATUS_RE.findall(out)]
+    incdec = STATUS_INCDEC_RE.findall(out)
+    sfx_fires = ([int(a) for a in SFX_FIRE_RE.findall(out)] +
+                 [int(a) for a in SFX_DIRECT_RE.findall(out)] +
+                 [int(a) for a in SFX_PITCH_RE.findall(out)])
+    sfx_rejects = [int(a) for a in SFX_REJECT_RE.findall(out)]
+    sfx_stops = [int(a) for a in SFX_STOP_RE.findall(out)]
+    sd_calls = [int(a) for a in SDCALL_RE.findall(out)]
+    # the stall meter: the longest run of consecutive ticks on one step
+    best = (0, None)
+    run = 0
+    cur = object()
+    for st, _fn in steps:
+        if st == cur:
+            run += 1
+        else:
+            cur, run = st, 1
+        if run > best[0]:
+            best = (run, st)
+    distinct_steps = sorted({(fn, st) for st, fn in steps if st >= 0})
+    msgidx_seen = sorted({int(m.group(4)) for m in
+                          STEPTRACE_RE.finditer(err)
+                          if int(m.group(4)) >= 0})
+    return {
+        "nTicks": len(steps),
+        "ended": bool(ended),
+        "endStep": end_step,
+        "visitedSteps": distinct_steps,
+        "maxStep": max((st for st, _ in steps), default=None),
+        "maxFn": max((fn for _, fn in steps), default=None),
+        "maxStallTicks": best[0],
+        "maxStallStep": best[1],
+        "msgs": msgs,
+        "msgIdxSeen": msgidx_seen,
+        "xaFired": xa_fired,
+        "xaDataOnly": xa_data,
+        "readPast": readpast,
+        "setStates": setstates,
+        "npcSetStates": npcsetstates,
+        "plStatus": plstatus,
+        "statusIncDec": [list(x) for x in incdec],
+        "sfxFires": sfx_fires,
+        "sfxRejects": sfx_rejects,
+        "sfxStops": sfx_stops,
+        "sdCalls": sd_calls,
+    }
+
+
+def census_one(name, vin, truth, budget, budget2, timeout, keep_logs):
+    """probe + walk (+ the escalation walk for a non-ender).  Pure: no
+    prints, everything lands in the returned dict."""
+    logs = {}
+    rc, out, err, to = run_one("./fog_poc", vin, name, 0, 0, timeout)
+    logs["probe"] = (rc, out, err, to)
+    if to:
+        return {"name": name, "fatal": "probe TIMEOUT"}
+    if rc not in (0, None):
+        return {"name": name, "fatal": "probe rc=%s" % rc}
+    probe = parse_probe(out, name)
+    dms_s = probe.get("dmsS") or 0.0
+    t0 = time.time()
+    rc, out, err, to = run_one("./fog_poc", vin, name, dms_s, budget,
+                              timeout)
+    wallS = round(time.time() - t0, 2)
+    walk = parse_walk(out, err) if not to else None
+    logs["walk"] = (rc, out, err, to)
+    res = {"name": name, "probe": probe, "walk": walk, "wallS": wallS,
+           "budget": budget, "timedOut": to, "rc": rc}
+    if to:
+        res["fatal"] = "walk TIMEOUT (budget %ds)" % budget
+    # the escalation: a non-ender at the normal budget gets ONE bigger
+    # shot (CLI_T_MAX_S = 3600 caps --shot t)
+    if not to and walk and not walk["ended"] and budget2 > budget:
+        t0 = time.time()
+        rc2, out2, err2, to2 = run_one("./fog_poc", vin, name, dms_s,
+                                      budget2, timeout)
+        if not to2:
+            walk2 = parse_walk(out2, err2)
+            res["walk2"] = {k: walk2[k] for k in
+                            ("nTicks", "ended", "endStep", "maxStallTicks",
+                             "maxStallStep")}
+            res["wallS"] = round(res["wallS"] + time.time() - t0, 2)
+            if walk2["ended"]:
+                # the escalated walk is the authoritative one
+                res["walk"] = walk2
+                res["budget"] = budget2
+                res["escalated"] = True
+                logs["walk2"] = (rc2, out2, err2, False)
+            else:
+                logs["walk2"] = (rc2, out2, err2, False)
+        else:
+            res["fatal"] = ("escalation walk TIMEOUT (budget %ds)"
+                            % budget2)
+    if keep_logs:
+        logs["walk"] = logs.get("walk") or (rc, out, err, to)
+    res["_logs"] = logs
+    return res
+
+
+# ------------------------------------------------------------- diffing ----
+def diff_row(name, truth, res):
+    """The census's per-cutscene row: the walk's actuals beside the
+    tables' expecteds.  THE DIFF IS THE OUTPUT."""
+    t = truth.get(name) or {}
+    w = res.get("walk") or {}
+    p = res.get("probe") or {}
+    fired_xa = w.get("xaFired", []) + w.get("xaDataOnly", [])
+    exp_xa = t.get("expXa", [])
+    miss_xa = [i for i in exp_xa
+               if fired_xa.count(i) < exp_xa.count(i)]
+    extra_xa = [i for i in fired_xa if i not in exp_xa]
+    msgs = w.get("msgs", [])
+    exp_msgs = t.get("msgRows", [])
+    miss_msgs = [r for r in exp_msgs
+                if (r[0], r[1]) not in [(a, b) for a, b in msgs]]
+    # the anim-status coverage: the PLAYER schedule table rows vs the
+    # walk's distinct (step, status) writes.  The arm chain's own boot
+    # write (status 52 at step <= 0, printed once per arm) is the boot
+    # row, not a driver row — excluded (probed: AMUSE1 step-0/step--1
+    # writes of 52; the driver's own rows are all step >= 1)
+    plst = sorted({(s, v) for s, v in w.get("plStatus", [])
+                   if not (s <= 0 and v == 52)})
+    setst = w.get("setStates", [])
+    sfx_called = (w.get("sfxFires", []) + w.get("sfxRejects", []) +
+                  w.get("sfxStops", []) + w.get("sdCalls", []) +
+                  fired_xa)
+    visited = set(w.get("visitedSteps", []))
+    tsteps = set(map(tuple, t.get("truthSteps", [])))
+    maxvis = max((s for _f, s in visited), default=None)
+    tail_missing = sorted({s for _f, s in tsteps
+                           if maxvis is not None and s > maxvis})
+    unfired_steps = sorted({s for _f, s in tsteps - visited})
+    row = {
+        "name": name,
+        "room": t.get("room", "?"),
+        "overlay": t.get("primaryOverlay", "?"),
+        # the DMS's own stats (the probe's staging line)
+        "segments": p.get("segments"),
+        "frames": p.get("frames"),
+        "dmsS": p.get("dmsS"),
+        "camKf": p.get("camKf"),
+        "camHolds": p.get("camHolds"),
+        "actors": p.get("actors") or [],
+        "armWallS": p.get("armWallS"),
+        "stagedCount": p.get("stagedCount"),
+        "noAudioProgram": p.get("noAudioProgram"),
+        # the walk's END state
+        "ended": w.get("ended"),
+        "endStep": w.get("endStep"),
+        "nTicks": w.get("nTicks"),
+        "ticksPerFrame": (round(w["nTicks"] / p["frames"], 2)
+                          if w.get("nTicks") and p.get("frames")
+                          else None),
+        "maxFn": w.get("maxFn"),
+        "maxStallTicks": w.get("maxStallTicks"),
+        "maxStallStep": w.get("maxStallStep"),
+        "maxStallS": (round(w["maxStallTicks"] / 30.0, 1)
+                      if w.get("maxStallTicks") is not None else None),
+        "wallS": res.get("wallS"),
+        "budget": res.get("budget"),
+        "escalated": res.get("escalated", False),
+        "timedOut": res.get("timedOut", False),
+        "fatal": res.get("fatal"),
+        # dialogue: msgs + voicelines
+        "msgsTable": t.get("msgs"),
+        "msgsTableAll": t.get("msgsAll"),
+        "msgsFired": len(msgs),
+        "msgsMissing": len(miss_msgs),
+        "msgsMissingRows": miss_msgs,
+        "xaExpected": len(exp_xa),
+        "xaFired": len(fired_xa),
+        "xaAudible": len(w.get("xaFired", [])),
+        "xaDataOnly": len(w.get("xaDataOnly", [])),
+        "xaMissing": miss_xa,
+        "xaExtra": [i for i in set(extra_xa)],
+        "readPast": w.get("readPast", []),
+        # the animation-status writes
+        "setStatesTable": t.get("charaStates"),
+        "setStatesFired": len(set((s, tg, v) for s, tg, v in setst)),
+        "animRowsTable": t.get("animRows"),
+        "plStatusFired": len(plst),
+        "npcSetStatesTable": t.get("npcSetStates"),
+        # the npcSetStates table rows are the NPC side of the SAME
+        # driver SetState rows the charaStates table carries (the
+        # cutscene_anim_status.json view of them) — the walk fires
+        # them through the Chara_AnimStateSet prints (target NPCn) and
+        # the generated npcSetState rows; count BOTH forms' distinct
+        # (target, state) pairs so the two views are not double-booked
+        "npcSetStatesFired": len(
+            {(tg, v) for _s, tg, v in setst if tg.startswith("NPC")} |
+            {("NPC%d" % n, st)
+             for n, st in w.get("npcSetStates", [])}),
+        "statusIncDecFired": len(w.get("statusIncDec", [])),
+        # the sound surface
+        "sfxCallsTable": len(t.get("sfxCalls", [])),
+        "sfxCalled": len(sfx_called),
+        "sfxFired": len(w.get("sfxFires", [])),
+        "sfxRejected": len(w.get("sfxRejects", [])),
+        "sfxStops": len(w.get("sfxStops", [])),
+        "sdCalls": len(w.get("sdCalls", [])),
+        # the camera surface (DMS-side)
+        "camRowsTable": t.get("camRows"),
+        # the steps
+        "stepsOwned": len(tsteps),
+        "stepsVisited": len(visited & tsteps),
+        "stepsUnfired": unfired_steps,
+        "tailMissing": tail_missing,
+        "fnGroups": t.get("fnGroups"),
+        "endMarkers": t.get("endMarkers"),
+    }
+    return row
+
+
+# --------------------------------------------------------- verdicts ------
+def verdict(r):
+    """The ranked verdict classes (the census's headline per row)."""
+    v = []
+    if r.get("fatal"):
+        v.append("FATAL")
+        return v
+    if r.get("timedOut"):
+        v.append("HANG/TIMEOUT")
+    if not r.get("ended"):
+        v.append("NEVER_ENDS")
+    if r.get("xaExpected", 0) and r["xaMissing"]:
+        v.append("MISSING_DIALOGUE")
+    if r["msgsFired"] < (r.get("msgsTable") or 0):
+        v.append("MISSING_MSGS")
+    if ((r.get("setStatesTable") or 0) > r.get("setStatesFired", 0) or
+            (r.get("animRowsTable") or 0) > r.get("plStatusFired", 0) or
+            (r.get("npcSetStatesTable") or 0) > r.get(
+                "npcSetStatesFired", 0)):
+        v.append("MISSING_ANIM")
+    if (r.get("sfxCallsTable") or 0) and not r.get("sfxCalled"):
+        v.append("ZERO_SFX")
+    if r.get("tailMissing"):
+        v.append("MISSING_TAIL")
+    if (r.get("maxStallS") or 0) >= 10.0:
+        v.append("STALL>10s")
+    if (r.get("readPast")):
+        v.append("READ_PAST")
+    return v or ["CLEAN"]
+
+
+# ------------------------------------------------------------- report ----
+CSV_COLS = [
+    "name", "room", "overlay", "segments", "frames", "dmsS", "camKf",
+    "camHolds", "actors", "armWallS", "stagedCount", "ended", "endStep",
+    "nTicks", "ticksPerFrame", "maxFn", "maxStallTicks", "maxStallStep",
+    "maxStallS", "wallS", "budget", "escalated", "timedOut", "fatal",
+    "msgsTable", "msgsFired", "msgsMissing", "xaExpected", "xaFired",
+    "xaAudible", "xaDataOnly", "setStatesTable", "setStatesFired",
+    "animRowsTable", "plStatusFired", "npcSetStatesTable",
+    "npcSetStatesFired", "statusIncDecFired", "sfxCallsTable",
+    "sfxCalled", "sfxFired", "sfxRejected", "sfxStops", "sdCalls",
+    "camRowsTable", "stepsOwned", "stepsVisited", "fnGroups",
+    "endMarkers", "verdict",
+]
+
+
+def write_csv(rows, path):
+    with open(path, "w", newline="") as f:
+        wtr = csv.writer(f)
+        wtr.writerow(CSV_COLS)
+        for r in rows:
+            out = []
+            for c in CSV_COLS:
+                v = (r.get(c) if c != "verdict" else
+                     "|".join(verdict(r)))
+                if isinstance(v, (list, tuple)):
+                    v = ";".join(str(x) for x in v)
+                out.append(v)
+            wtr.writerow(out)
+
+
+def write_md(rows, meta, path, full=True):
+    """census_report.md — the full-corpus table + the ranked findings."""
+    L = []
+    L.append("# The first full-corpus cutscene census (W207)")
+    L.append("")
+    L.append("* walked: **%d/44** cutscenes through the port's own "
+              "deterministic walk" % len(rows))
+    L.append("* vintage: PoC `%s` (fog_poc md5 `%s`), input/anim "
+              "== the rip's 44 ANIM/DMS (md5-verified)" %
+              (meta.get("head", "?"), meta.get("binmd5", "?")[:12]))
+    L.append("* walk: `--cutscene NAME --input input --duration <DMS s "
+              "@30> --shot t=<budget>,file=/dev/null`, budget %d s%s, "
+              "per-cutscene timeout %d s, FOGPOC_STEPTRACE=1 "
+              "FOGPOC_CUTTRACE=1 FOGPOC_VERBOSE=1" %
+              (meta.get("budget", 0),
+               " (escalation %d s for non-enders)" % meta.get("budget2", 0)
+               if meta.get("budget2") else "",
+               meta.get("timeout", 0)))
+    L.append("* the engine-side truth: `tools/driver_semantics.json` + "
+              "`tools/cutscene_anim_status.json` (scoped to the primary "
+              "overlay; the twin-overlay row counts are in the CSV's "
+              "msgsTableAll/charaStatesAll columns)")
+    L.append("")
+    # the ranked findings
+    bad = [r for r in rows if verdict(r) != ["CLEAN"]]
+    never = [r for r in rows if "NEVER_ENDS" in verdict(r)]
+    miss_d = [r for r in rows if "MISSING_DIALOGUE" in verdict(r)]
+    miss_m = [r for r in rows if "MISSING_MSGS" in verdict(r)]
+    miss_a = [r for r in rows if "MISSING_ANIM" in verdict(r)]
+    zero_s = [r for r in rows if "ZERO_SFX" in verdict(r)]
+    stall = sorted([r for r in rows if "STALL>10s" in verdict(r)],
+                   key=lambda r: -(r.get("maxStallS") or 0))
+    tail = [r for r in rows if "MISSING_TAIL" in verdict(r)]
+    hang = [r for r in rows if "HANG/TIMEOUT" in verdict(r)]
+    L.append("## The findings, ranked")
+    L.append("")
+    L.append("* **%d of %d walked cutscenes carry at least one gap** "
+             "(%d clean)" % (len(bad), len(rows), len(rows) - len(bad)))
+    L.append("* **never reach the walk END**: %s" %
+              (", ".join(r["name"] for r in never) or "none"))
+    L.append("* **missing dialogue (XA lines the tables own that never "
+              "fired)**: %s" %
+              (", ".join("%s (%d)" % (r["name"], len(r["xaMissing"]))
+                         for r in miss_d) or "none"))
+    L.append("* **missing message rows**: %s" %
+              (", ".join("%s (%d)" % (r["name"], r["msgsMissing"])
+                         for r in miss_m) or "none"))
+    L.append("* **missing anim-status writes** (SetState schedule / "
+              "PLAYER status rows / npcSetStates): %s" %
+              (", ".join(r["name"] for r in miss_a) or "none"))
+    L.append("* **zero sfx dispatched of a non-zero table**: %s" %
+              (", ".join(r["name"] for r in zero_s) or "none"))
+    L.append("* **steps the table owns that the walk never visited** "
+              "(the missing-tail class): %s" %
+              (", ".join(r["name"] for r in tail) or "none"))
+    L.append("* **stalls >= 10 s at one step** (the owner's \"freeze "
+              "for long periods of time\" class): %s" %
+              (", ".join("%s (step %s, %.1f s)"
+                         % (r["name"], r["maxStallStep"],
+                            r["maxStallS"]) for r in stall) or "none"))
+    L.append("* **harness timeouts (a real hang)**: %s" %
+              (", ".join(r["name"] for r in hang) or "none"))
+    L.append("")
+    L.append("## The per-cutscene table")
+    L.append("")
+    hdr = ("| cutscene | room | DMS seg/frames/s | walk END | ticks "
+           "(x frames) | msgs tbl/fired | XA exp/fired/aud | SetState "
+           "tbl/fired | PLAYER st rows/fired | sfx tbl/called/fired | "
+           "steps own/visit | max stall s | verdict |")
+    L.append(hdr)
+    L.append("|" + "---|" * 13)
+    for r in rows:
+        v = verdict(r)
+        L.append(
+            "| %s | %s | %s/%s/%s | %s%s | %s (%sx) | %s/%s | %s/%s/%s | "
+            "%s/%s | %s/%s | %s/%s/%s | %s/%s | %s @%s | %s |" % (
+                r["name"], r["room"],
+                r.get("segments"), r.get("frames"), r.get("dmsS"),
+                "yes" if r.get("ended") else "**NO**",
+                ("@%s" % r["endStep"]) if r.get("ended") else "",
+                r.get("nTicks"), r.get("ticksPerFrame"),
+                r.get("msgsTable"), r["msgsFired"],
+                r["xaExpected"], r["xaFired"], r["xaAudible"],
+                r.get("setStatesTable"), r["setStatesFired"],
+                r.get("animRowsTable"), r["plStatusFired"],
+                r.get("sfxCallsTable"), r["sfxCalled"], r["sfxFired"],
+                r["stepsOwned"], r["stepsVisited"],
+                r.get("maxStallS"), r.get("maxStallStep"),
+                "|".join(v)))
+    L.append("")
+    L.append("Columns: msgs tbl = the primary-overlay `msgs` rows; XA "
+             "exp = the distinct XA-family audioCmds + XA sfxCalls ids "
+             "(the voiceline-coverage law), fired = the walk's own "
+             "`[audio] dialogue XA` rows (audible + data-only; the "
+             "standalone walk stages no XA payload, so lines fire "
+             "data-only by design — the count is the coverage); "
+             "PLAYER st rows = the cutscene_anim_status rows with a "
+             "resolved status; sfx called = every `[sfx]`/`[audio]` "
+             "dispatch row incl. REJECTs (BASE.VAB is not staged in the "
+             "standalone walk — REJECTs are the staging surface, "
+             "`fired` = the ones that keyed on).")
+    open(path, "w").write("\n".join(L) + "\n")
+
+
+# ---------------------------------------------------------------- main --
+def main():
+    ap = argparse.ArgumentParser(
+        description="the all-cutscene census: walk every DMS cutscene "
+                    "through the port itself and diff the coverage "
+                    "against the decomp-derived tables")
+    ap.add_argument("--only", default="",
+                    help="comma-separated cutscene names (default: all 44)")
+    ap.add_argument("--out", default="",
+                    help="the work dir (default $WORK)")
+    ap.add_argument("--budget", type=int, default=1800,
+                    help="the --shot t= seconds budget (default 1800)")
+    ap.add_argument("--budget2", type=int, default=3500,
+                    help="the escalation budget for non-enders "
+                         "(default 3500; 0 = off)")
+    ap.add_argument("--timeout", type=int, default=180,
+                    help="the per-cutscene wall timeout (default 180 s)")
+    ap.add_argument("--jobs", type=int, default=8,
+                    help="the parallel pool width (default 8)")
+    ap.add_argument("--keep-logs", action="store_true",
+                    help="keep the raw probe/walk logs under $WORK/logs "
+                         "(default: keep them — they are small)")
+    args = ap.parse_args()
+
+    work = args.out or WORK
+    os.makedirs(os.path.join(work, "logs"), exist_ok=True)
+
+    def log(msg):
+        print(msg, flush=True)
+
+    for k, v in (("POC", POC), ("SEM", SEM)):
+        if not v or not os.path.exists(v):
+            print("FATAL: %s not resolved (%r)" % (k, v))
+            return 1
+    if not os.path.isfile(os.path.join(POC, "fog_poc")):
+        print("FATAL: %s/fog_poc missing" % POC)
+        return 1
+
+    vin = build_vintage(work, log)
+    truth = load_truth()
+    names = sorted(truth)
+    if args.only:
+        keep = [s.strip().upper() for s in args.only.split(",")]
+        names = [n for n in names if n in keep]
+    log("census: %d cutscene(s) from %s" % (len(names), SEM))
+
+    results = {}
+    t_start = time.time()
+    with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
+        futs = {ex.submit(census_one, n, vin, truth, args.budget,
+                          args.budget2, args.timeout,
+                          True): n for n in names}
+        done = 0
+        for fut in cf.as_completed(futs):
+            n = futs[fut]
+            try:
+                res = fut.result()
+            except Exception as e:                   # noqa: BLE001
+                res = {"name": n, "fatal": "harness error: %s" % e}
+            results[n] = res
+            done += 1
+            # the per-cutscene logs land on disk
+            lp = os.path.join(work, "logs", "%s.log" % n)
+            with open(lp, "w") as f:
+                for tag, (rc, out, err, to) in (res.pop("_logs")
+                                               or {}).items():
+                    f.write("=== %s rc=%s timeout=%s ===\n" % (tag, rc, to))
+                    f.write(out)
+                    f.write("\n=== STDERR ===\n")
+                    f.write(err)
+            r = diff_row(n, truth, res)
+            results[n]["row"] = r
+            log("[%2d/%2d] %-9s %s" % (
+                done, len(names), n, "|".join(verdict(r)) +
+                (" ticks=%s" % r["nTicks"] if r.get("nTicks") else "")))
+    log("walked %d cutscene(s) in %.1f s" % (
+        len(results), time.time() - t_start))
+
+    rows = [results[n]["row"] for n in names]
+    meta = {
+        "head": git_head(POC),
+        "binmd5": md5(os.path.join(vin, "fog_poc")),
+        "budget": args.budget,
+        "budget2": args.budget2 if args.budget2 > args.budget else 0,
+        "timeout": args.timeout,
+        "n": len(rows),
+    }
+    json.dump({"meta": meta, "rows": rows},
+              open(os.path.join(work, "census.json"), "w"), indent=1)
+    write_csv(rows, os.path.join(work, "census.csv"))
+    write_md(rows, meta, os.path.join(work, "census_report.md"))
+
+    # the console verdict table
+    print()
+    print("== THE CENSUS: %d walked, %d clean, %d with gaps ==" % (
+        len(rows), sum(1 for r in rows if verdict(r) == ["CLEAN"]),
+        sum(1 for r in rows if verdict(r) != ["CLEAN"])))
+    for r in sorted(rows, key=lambda r: -len(verdict(r))):
+        v = verdict(r)
+        if v == ["CLEAN"]:
+            continue
+        print("  %-9s %s" % (r["name"], "|".join(v)))
+    if any(r.get("fatal") or r.get("timedOut") for r in rows):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
