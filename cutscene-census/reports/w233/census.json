@@ -1,0 +1,1303 @@
+{
+ "meta": {
+  "head": "c86321d686556cb4545413210f69c01432ca3b0f",
+  "binmd5": "ae16d2de325f282092627c92292087d0",
+  "budget": 1800,
+  "budget2": 3500,
+  "timeout": 180,
+  "n": 12
+ },
+ "rows": [
+  {
+   "name": "AMUSE1",
+   "room": "MAP6_S04",
+   "overlay": "MAP6_S04",
+   "segments": 7,
+   "frames": 244,
+   "dmsS": 8.13,
+   "camKf": 8,
+   "camHolds": 7,
+   "actors": [
+    [
+     "MSB",
+     "13",
+     "2"
+    ],
+    [
+     "HERO",
+     "106",
+     "41"
+    ],
+    [
+     "L_IN",
+     "2",
+     "2"
+    ],
+    [
+     "LIGH",
+     "2",
+     "2"
+    ],
+    [
+     "ICU",
+     "64",
+     "3"
+    ]
+   ],
+   "armWallS": 23.9,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 29,
+   "nTicks": 6036,
+   "ticksPerFrame": 24.74,
+   "maxFn": 0,
+   "maxStallTicks": 709,
+   "maxStallStep": 23,
+   "maxStallS": 23.6,
+   "wallS": 1.93,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 9,
+   "msgsTableAll": 9,
+   "msgsFired": 9,
+   "msgsMissing": 0,
+   "msgsMissingRows": [],
+   "xaExpected": 23,
+   "xaFired": 23,
+   "xaAudible": 0,
+   "xaDataOnly": 23,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 9,
+   "setStatesFired": 9,
+   "animRowsTable": 6,
+   "plStatusFired": 6,
+   "npcSetStatesTable": 3,
+   "npcSetStatesFired": 3,
+   "statusIncDecFired": 1,
+   "sfxCallsTable": 7,
+   "sfxCalled": 54,
+   "sfxFired": 2,
+   "sfxRejected": 2,
+   "sfxStops": 4,
+   "sdCalls": 23,
+   "camRowsTable": 4,
+   "stepsOwned": 29,
+   "stepsVisited": 29,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "AMUSE2",
+   "room": "MAP6_S04",
+   "overlay": "MAP6_S04",
+   "segments": 12,
+   "frames": 456,
+   "dmsS": 15.2,
+   "camKf": 167,
+   "camHolds": 9,
+   "actors": [
+    [
+     "HERO",
+     "55",
+     "7"
+    ],
+    [
+     "ARSI",
+     "347",
+     "4"
+    ],
+    [
+     "BFLA",
+     "2",
+     "2"
+    ],
+    [
+     "SFLA",
+     "269",
+     "3"
+    ],
+    [
+     "L_IN",
+     "218",
+     "5"
+    ],
+    [
+     "LIGH",
+     "224",
+     "7"
+    ]
+   ],
+   "armWallS": 44.4,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 67,
+   "nTicks": 2872,
+   "ticksPerFrame": 6.3,
+   "maxFn": 0,
+   "maxStallTicks": 861,
+   "maxStallStep": 53,
+   "maxStallS": 28.7,
+   "wallS": 1.83,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 8,
+   "msgsTableAll": 8,
+   "msgsFired": 14,
+   "msgsMissing": 1,
+   "msgsMissingRows": [
+    [
+     47,
+     9,
+     1
+    ]
+   ],
+   "xaExpected": 13,
+   "xaFired": 34,
+   "xaAudible": 0,
+   "xaDataOnly": 34,
+   "xaMissing": [],
+   "xaExtra": [
+    4610,
+    4613,
+    4620,
+    4625,
+    4626,
+    4632,
+    4638,
+    4647,
+    4648,
+    4650,
+    4656,
+    4568,
+    4572,
+    4573,
+    4574,
+    4578,
+    4581,
+    4582,
+    4590,
+    4602,
+    4606
+   ],
+   "readPast": [],
+   "setStatesTable": 12,
+   "setStatesFired": 21,
+   "animRowsTable": 8,
+   "plStatusFired": 10,
+   "npcSetStatesTable": 10,
+   "npcSetStatesFired": 11,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 8,
+   "sfxCalled": 74,
+   "sfxFired": 4,
+   "sfxRejected": 0,
+   "sfxStops": 3,
+   "sdCalls": 33,
+   "camRowsTable": 2,
+   "stepsOwned": 48,
+   "stepsVisited": 48,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "AMUSE2B",
+   "room": "MAP6_S04",
+   "overlay": "MAP6_S04",
+   "segments": 3,
+   "frames": 146,
+   "dmsS": 4.87,
+   "camKf": 34,
+   "camHolds": 2,
+   "actors": [
+    [
+     "HERO",
+     "3",
+     "2"
+    ],
+    [
+     "DARI",
+     "32",
+     "1"
+    ],
+    [
+     "ARSI",
+     "1",
+     "1"
+    ],
+    [
+     "LIGH",
+     "3",
+     "2"
+    ],
+    [
+     "L_IN",
+     "1",
+     "1"
+    ]
+   ],
+   "armWallS": 14.2,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 67,
+   "nTicks": 2500,
+   "ticksPerFrame": 17.12,
+   "maxFn": 0,
+   "maxStallTicks": 861,
+   "maxStallStep": 53,
+   "maxStallS": 28.7,
+   "wallS": 1.76,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 9,
+   "msgsTableAll": 9,
+   "msgsFired": 7,
+   "msgsMissing": 2,
+   "msgsMissingRows": [
+    [
+     54,
+     49,
+     2
+    ],
+    [
+     71,
+     57,
+     3
+    ]
+   ],
+   "xaExpected": 21,
+   "xaFired": 21,
+   "xaAudible": 0,
+   "xaDataOnly": 21,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 8,
+   "setStatesFired": 8,
+   "animRowsTable": 2,
+   "plStatusFired": 2,
+   "npcSetStatesTable": 10,
+   "npcSetStatesFired": 6,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 2,
+   "sfxCalled": 45,
+   "sfxFired": 0,
+   "sfxRejected": 0,
+   "sfxStops": 1,
+   "sdCalls": 23,
+   "camRowsTable": 2,
+   "stepsOwned": 24,
+   "stepsVisited": 24,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "AQRM",
+   "room": "MAP4_S01",
+   "overlay": "MAP4_S01",
+   "segments": 10,
+   "frames": 260,
+   "dmsS": 8.67,
+   "camKf": 231,
+   "camHolds": 25,
+   "actors": [
+    [
+     "HERO",
+     "84",
+     "7"
+    ],
+    [
+     "SIBY",
+     "36",
+     "4"
+    ],
+    [
+     "L_IN",
+     "38",
+     "2"
+    ],
+    [
+     "LIGH",
+     "38",
+     "2"
+    ]
+   ],
+   "armWallS": 8.4,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 11,
+   "nTicks": 521,
+   "ticksPerFrame": 2.0,
+   "maxFn": 0,
+   "maxStallTicks": 322,
+   "maxStallStep": 9,
+   "maxStallS": 10.7,
+   "wallS": 1.9,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 5,
+   "msgsTableAll": 5,
+   "msgsFired": 1,
+   "msgsMissing": 4,
+   "msgsMissingRows": [
+    [
+     95,
+     2,
+     2
+    ],
+    [
+     97,
+     14,
+     1
+    ],
+    [
+     98,
+     17,
+     1
+    ],
+    [
+     99,
+     25,
+     1
+    ]
+   ],
+   "xaExpected": 3,
+   "xaFired": 3,
+   "xaAudible": 0,
+   "xaDataOnly": 3,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 8,
+   "setStatesFired": 4,
+   "animRowsTable": 5,
+   "plStatusFired": 4,
+   "npcSetStatesTable": 0,
+   "npcSetStatesFired": 0,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 4,
+   "sfxCalled": 7,
+   "sfxFired": 0,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 4,
+   "camRowsTable": 4,
+   "stepsOwned": 42,
+   "stepsVisited": 11,
+   "stepsUnfired": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+   ],
+   "tailMissing": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30
+   ],
+   "fnGroups": 2,
+   "endMarkers": 0
+  },
+  {
+   "name": "AQSH1",
+   "room": "MAP4_S01",
+   "overlay": "MAP4_S01",
+   "segments": 12,
+   "frames": 166,
+   "dmsS": 5.53,
+   "camKf": 28,
+   "camHolds": 7,
+   "actors": [
+    [
+     "SIBY",
+     "115",
+     "5"
+    ],
+    [
+     "HERO",
+     "61",
+     "9"
+    ],
+    [
+     "LIGH",
+     "28",
+     "7"
+    ],
+    [
+     "L_IN",
+     "25",
+     "7"
+    ]
+   ],
+   "armWallS": 13.51,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": -1,
+   "nTicks": 5136,
+   "ticksPerFrame": 30.94,
+   "maxFn": 0,
+   "maxStallTicks": 815,
+   "maxStallStep": 36,
+   "maxStallS": 27.2,
+   "wallS": 2.01,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 17,
+   "msgsTableAll": 17,
+   "msgsFired": 16,
+   "msgsMissing": 1,
+   "msgsMissingRows": [
+    [
+     18,
+     15,
+     3
+    ]
+   ],
+   "xaExpected": 76,
+   "xaFired": 76,
+   "xaAudible": 0,
+   "xaDataOnly": 76,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 13,
+   "setStatesFired": 15,
+   "animRowsTable": 8,
+   "plStatusFired": 10,
+   "npcSetStatesTable": 5,
+   "npcSetStatesFired": 2,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 1,
+   "sfxCalled": 155,
+   "sfxFired": 2,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 77,
+   "camRowsTable": 2,
+   "stepsOwned": 45,
+   "stepsVisited": 43,
+   "stepsUnfired": [
+    43,
+    44
+   ],
+   "tailMissing": [
+    43,
+    44
+   ],
+   "fnGroups": 1,
+   "endMarkers": 1
+  },
+  {
+   "name": "GARAGE1",
+   "room": "MAP5_S03",
+   "overlay": "MAP5_S03",
+   "segments": 8,
+   "frames": 123,
+   "dmsS": 4.1,
+   "camKf": 103,
+   "camHolds": 1,
+   "actors": [
+    [
+     "KAU",
+     "43",
+     "4"
+    ],
+    [
+     "HERO",
+     "2",
+     "2"
+    ],
+    [
+     "L_IN",
+     "4",
+     "4"
+    ],
+    [
+     "LIGH",
+     "7",
+     "5"
+    ]
+   ],
+   "armWallS": 11.5,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 31,
+   "nTicks": 3255,
+   "ticksPerFrame": 26.46,
+   "maxFn": 0,
+   "maxStallTicks": 372,
+   "maxStallStep": 28,
+   "maxStallS": 12.4,
+   "wallS": 1.88,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 10,
+   "msgsTableAll": 10,
+   "msgsFired": 8,
+   "msgsMissing": 2,
+   "msgsMissingRows": [
+    [
+     26,
+     7,
+     1
+    ],
+    [
+     44,
+     28,
+     1
+    ]
+   ],
+   "xaExpected": 11,
+   "xaFired": 11,
+   "xaAudible": 0,
+   "xaDataOnly": 11,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 7,
+   "setStatesFired": 8,
+   "animRowsTable": 3,
+   "plStatusFired": 3,
+   "npcSetStatesTable": 3,
+   "npcSetStatesFired": 4,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 1,
+   "sfxCalled": 27,
+   "sfxFired": 4,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 12,
+   "camRowsTable": 2,
+   "stepsOwned": 34,
+   "stepsVisited": 31,
+   "stepsUnfired": [
+    7,
+    32,
+    33
+   ],
+   "tailMissing": [
+    32,
+    33
+   ],
+   "fnGroups": 1,
+   "endMarkers": 1
+  },
+  {
+   "name": "KITCHEN1",
+   "room": "MAP7_S02",
+   "overlay": "MAP7_S02",
+   "segments": 3,
+   "frames": 107,
+   "dmsS": 3.57,
+   "camKf": 107,
+   "camHolds": 0,
+   "actors": [
+    [
+     "HERO",
+     "72",
+     "3"
+    ],
+    [
+     "ENEM",
+     "1",
+     "1"
+    ],
+    [
+     "LIGH",
+     "1",
+     "1"
+    ],
+    [
+     "L_IN",
+     "1",
+     "1"
+    ]
+   ],
+   "armWallS": 10.6,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 10,
+   "nTicks": 421,
+   "ticksPerFrame": 3.93,
+   "maxFn": 0,
+   "maxStallTicks": 172,
+   "maxStallStep": 7,
+   "maxStallS": 5.7,
+   "wallS": 1.89,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 0,
+   "msgsTableAll": 0,
+   "msgsFired": 0,
+   "msgsMissing": 0,
+   "msgsMissingRows": [],
+   "xaExpected": 1,
+   "xaFired": 1,
+   "xaAudible": 0,
+   "xaDataOnly": 1,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 1,
+   "setStatesFired": 1,
+   "animRowsTable": 1,
+   "plStatusFired": 1,
+   "npcSetStatesTable": 0,
+   "npcSetStatesFired": 0,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 1,
+   "sfxCalled": 6,
+   "sfxFired": 2,
+   "sfxRejected": 2,
+   "sfxStops": 0,
+   "sdCalls": 1,
+   "camRowsTable": 2,
+   "stepsOwned": 10,
+   "stepsVisited": 10,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "LAST12",
+   "room": "MAP7_S03",
+   "overlay": "MAP7_S03",
+   "segments": 37,
+   "frames": 342,
+   "dmsS": 11.4,
+   "camKf": 87,
+   "camHolds": 9,
+   "actors": [
+    [
+     "SIBY",
+     "28",
+     "3"
+    ],
+    [
+     "ARSI",
+     "3",
+     "3"
+    ],
+    [
+     "DARI",
+     "3",
+     "3"
+    ],
+    [
+     "LIGH",
+     "71",
+     "6"
+    ],
+    [
+     "L_IN",
+     "37",
+     "6"
+    ],
+    [
+     "MAR",
+     "3",
+     "3"
+    ],
+    [
+     "HERO",
+     "23",
+     "3"
+    ]
+   ],
+   "armWallS": 25.53,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 31,
+   "nTicks": 3786,
+   "ticksPerFrame": 11.07,
+   "maxFn": 1,
+   "maxStallTicks": 1212,
+   "maxStallStep": 12,
+   "maxStallS": 40.4,
+   "wallS": 107.1,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 10,
+   "msgsTableAll": 10,
+   "msgsFired": 6,
+   "msgsMissing": 4,
+   "msgsMissingRows": [
+    [
+     15,
+     5,
+     6
+    ],
+    [
+     21,
+     7,
+     1
+    ],
+    [
+     22,
+     12,
+     1
+    ],
+    [
+     23,
+     15,
+     1
+    ]
+   ],
+   "xaExpected": 36,
+   "xaFired": 27,
+   "xaAudible": 0,
+   "xaDataOnly": 27,
+   "xaMissing": [
+    4724,
+    4750,
+    4723,
+    4706,
+    4764,
+    4700,
+    4796,
+    4775,
+    4807
+   ],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 19,
+   "setStatesFired": 13,
+   "animRowsTable": 5,
+   "plStatusFired": 4,
+   "npcSetStatesTable": 8,
+   "npcSetStatesFired": 8,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 2,
+   "sfxCalled": 54,
+   "sfxFired": 0,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 27,
+   "camRowsTable": 4,
+   "stepsOwned": 49,
+   "stepsVisited": 31,
+   "stepsUnfired": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "tailMissing": [],
+   "fnGroups": 2,
+   "endMarkers": 0
+  },
+  {
+   "name": "LAST3",
+   "room": "MAP7_S03",
+   "overlay": "MAP7_S03",
+   "segments": 23,
+   "frames": 731,
+   "dmsS": 24.37,
+   "camKf": 547,
+   "camHolds": 20,
+   "actors": [
+    [
+     "BAR",
+     "2",
+     "2"
+    ],
+    [
+     "BOS",
+     "14",
+     "2"
+    ],
+    [
+     "HERO",
+     "179",
+     "136"
+    ],
+    [
+     "KAU",
+     "18",
+     "5"
+    ],
+    [
+     "DARI",
+     "8",
+     "8"
+    ],
+    [
+     "LIGH",
+     "13",
+     "11"
+    ],
+    [
+     "L_IN",
+     "12",
+     "11"
+    ],
+    [
+     "LITL",
+     "1",
+     "1"
+    ],
+    [
+     "MAR",
+     "1",
+     "1"
+    ],
+    [
+     "BIN",
+     "321",
+     "1"
+    ]
+   ],
+   "armWallS": 73.67,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 64,
+   "nTicks": 4211,
+   "ticksPerFrame": 5.76,
+   "maxFn": 0,
+   "maxStallTicks": 514,
+   "maxStallStep": 15,
+   "maxStallS": 17.1,
+   "wallS": 1.41,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 7,
+   "msgsTableAll": 7,
+   "msgsFired": 7,
+   "msgsMissing": 0,
+   "msgsMissingRows": [],
+   "xaExpected": 20,
+   "xaFired": 20,
+   "xaAudible": 0,
+   "xaDataOnly": 20,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 19,
+   "setStatesFired": 21,
+   "animRowsTable": 4,
+   "plStatusFired": 4,
+   "npcSetStatesTable": 15,
+   "npcSetStatesFired": 15,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 1,
+   "sfxCalled": 41,
+   "sfxFired": 1,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 20,
+   "camRowsTable": 2,
+   "stepsOwned": 64,
+   "stepsVisited": 64,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "LAST4",
+   "room": "MAP7_S03",
+   "overlay": "MAP7_S03",
+   "segments": 17,
+   "frames": 1123,
+   "dmsS": 37.43,
+   "camKf": 1010,
+   "camHolds": 14,
+   "actors": [
+    [
+     "BOS",
+     "214",
+     "4"
+    ],
+    [
+     "HERO",
+     "158",
+     "5"
+    ],
+    [
+     "BAR",
+     "2",
+     "2"
+    ],
+    [
+     "LIGH",
+     "54",
+     "14"
+    ],
+    [
+     "L_IN",
+     "15",
+     "15"
+    ],
+    [
+     "BABY",
+     "126",
+     "6"
+    ],
+    [
+     "SIBY",
+     "85",
+     "3"
+    ],
+    [
+     "KAU",
+     "2",
+     "2"
+    ]
+   ],
+   "armWallS": 110.6,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 42,
+   "nTicks": 3029,
+   "ticksPerFrame": 2.7,
+   "maxFn": 0,
+   "maxStallTicks": 453,
+   "maxStallStep": 4,
+   "maxStallS": 15.1,
+   "wallS": 6.2,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 0,
+   "msgsTableAll": 0,
+   "msgsFired": 0,
+   "msgsMissing": 0,
+   "msgsMissingRows": [],
+   "xaExpected": 2,
+   "xaFired": 1,
+   "xaAudible": 0,
+   "xaDataOnly": 1,
+   "xaMissing": [
+    4753
+   ],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 17,
+   "setStatesFired": 15,
+   "animRowsTable": 7,
+   "plStatusFired": 7,
+   "npcSetStatesTable": 10,
+   "npcSetStatesFired": 8,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 7,
+   "sfxCalled": 6,
+   "sfxFired": 2,
+   "sfxRejected": 0,
+   "sfxStops": 2,
+   "sdCalls": 1,
+   "camRowsTable": 2,
+   "stepsOwned": 42,
+   "stepsVisited": 38,
+   "stepsUnfired": [
+    34,
+    35,
+    36,
+    37
+   ],
+   "tailMissing": [],
+   "fnGroups": 1,
+   "endMarkers": 0
+  },
+  {
+   "name": "LAST5",
+   "room": "MAP7_S03",
+   "overlay": "MAP7_S03",
+   "segments": 8,
+   "frames": 302,
+   "dmsS": 10.07,
+   "camKf": 237,
+   "camHolds": 2,
+   "actors": [
+    [
+     "HERO",
+     "2",
+     "2"
+    ],
+    [
+     "MAR",
+     "2",
+     "2"
+    ],
+    [
+     "DARI",
+     "2",
+     "2"
+    ],
+    [
+     "LIGH",
+     "81",
+     "4"
+    ],
+    [
+     "L_IN",
+     "81",
+     "4"
+    ]
+   ],
+   "armWallS": 25.53,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 13,
+   "nTicks": 5662,
+   "ticksPerFrame": 18.75,
+   "maxFn": 1,
+   "maxStallTicks": 1212,
+   "maxStallStep": 12,
+   "maxStallS": 40.4,
+   "wallS": 8.88,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 9,
+   "msgsTableAll": 9,
+   "msgsFired": 15,
+   "msgsMissing": 0,
+   "msgsMissingRows": [],
+   "xaExpected": 16,
+   "xaFired": 43,
+   "xaAudible": 0,
+   "xaDataOnly": 43,
+   "xaMissing": [],
+   "xaExtra": [
+    4736,
+    4737,
+    4738,
+    4744,
+    4748,
+    4754,
+    4757,
+    4760,
+    4761,
+    4763,
+    4766,
+    4773,
+    4783,
+    4787,
+    4804,
+    4805,
+    4811,
+    4813,
+    4696,
+    4707,
+    4709,
+    4715,
+    4717,
+    4725,
+    4726,
+    4727,
+    4730
+   ],
+   "readPast": [],
+   "setStatesTable": 5,
+   "setStatesFired": 17,
+   "animRowsTable": 3,
+   "plStatusFired": 6,
+   "npcSetStatesTable": 2,
+   "npcSetStatesFired": 10,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 2,
+   "sfxCalled": 84,
+   "sfxFired": 0,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 41,
+   "camRowsTable": 4,
+   "stepsOwned": 21,
+   "stepsVisited": 21,
+   "stepsUnfired": [],
+   "tailMissing": [],
+   "fnGroups": 2,
+   "endMarkers": 0
+  },
+  {
+   "name": "NURSE1",
+   "room": "MAP7_S01",
+   "overlay": "MAP7_S01",
+   "segments": 4,
+   "frames": 158,
+   "dmsS": 5.27,
+   "camKf": 134,
+   "camHolds": 1,
+   "actors": [
+    [
+     "LISA",
+     "128",
+     "3"
+    ],
+    [
+     "HERO",
+     "62",
+     "10"
+    ],
+    [
+     "LIGH",
+     "21",
+     "3"
+    ],
+    [
+     "L_IN",
+     "23",
+     "1"
+    ]
+   ],
+   "armWallS": 15.4,
+   "stagedCount": 44,
+   "noAudioProgram": false,
+   "ended": true,
+   "endStep": 21,
+   "nTicks": 1452,
+   "ticksPerFrame": 9.19,
+   "maxFn": 0,
+   "maxStallTicks": 595,
+   "maxStallStep": 9,
+   "maxStallS": 19.8,
+   "wallS": 1.35,
+   "budget": 1800,
+   "escalated": false,
+   "timedOut": false,
+   "fatal": null,
+   "msgsTable": 5,
+   "msgsTableAll": 10,
+   "msgsFired": 4,
+   "msgsMissing": 1,
+   "msgsMissingRows": [
+    [
+     17,
+     6,
+     1
+    ]
+   ],
+   "xaExpected": 13,
+   "xaFired": 13,
+   "xaAudible": 0,
+   "xaDataOnly": 13,
+   "xaMissing": [],
+   "xaExtra": [],
+   "readPast": [],
+   "setStatesTable": 7,
+   "setStatesFired": 7,
+   "animRowsTable": 4,
+   "plStatusFired": 4,
+   "npcSetStatesTable": 3,
+   "npcSetStatesFired": 3,
+   "statusIncDecFired": 0,
+   "sfxCallsTable": 2,
+   "sfxCalled": 26,
+   "sfxFired": 0,
+   "sfxRejected": 0,
+   "sfxStops": 0,
+   "sdCalls": 13,
+   "camRowsTable": 2,
+   "stepsOwned": 25,
+   "stepsVisited": 22,
+   "stepsUnfired": [
+    22,
+    23,
+    24
+   ],
+   "tailMissing": [
+    22,
+    23,
+    24
+   ],
+   "fnGroups": 1,
+   "endMarkers": 1
+  }
+ ]
+}

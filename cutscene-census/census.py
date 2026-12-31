@@ -246,21 +246,104 @@ def load_truth():
                     if (r.get("overlay") or primary) == primary]
         msgs_all = a.get("msgs") or []
         msgs = in_scope(msgs_all)
-        # the expected XA set: the voiceline-coverage law (the reviewed
-        # sibling harness) — the BIN array entries of the in-scope msgs,
-        # dedup in order, plus the XA-family sfxCalls ids
-        cmds = []
-        for m in msgs:
-            for c in (m.get("audioCmds") or []):
-                if c not in cmds:
-                    cmds.append(c)
+        # W233: THE EXPECTED-SET LAW (the honest voiceline frontier).
+        # (1) FN-GROUP SCOPE: the default boot arms the FIRST fn group;
+        # a later group walks only when its dispatch is 'sequential'
+        # (the chain/hand-off class). An EVENT-dispatched non-first
+        # group (AQRM's fg1 = func_800D3420, eventParam 5 — the
+        # map-event row [17] arm) has NO default walk surface: its rows
+        # are reported OUT OF SCOPE (the msgsOutOfScope precedent), and
+        # the port's own knob/E-SPLIT E2E covers them
+        # (tools/tests/w233_aqrm_machine2_test.py).
+        fgs_disp = [(g.get("dispatch") or "")
+                    for g in (a.get("fnGroups") or [])]
+
+        def group_walked(gi):
+            if gi == 0:
+                return True
+            return gi < len(fgs_disp) and fgs_disp[gi] == "sequential"
+
+        msgs_walked = [m for m in msgs
+                       if group_walked(m.get("fnGroup", 0))]
+        msgs_arm_scope_skipped = len(msgs) - len(msgs_walked)
+        # (2) THE PAGE-CONSUMPTION PREFIX (events_util.c:564-578 +
+        # map_msg.c:118-120/:277-283): one audioCmd fire per Finish
+        # return — the INIT + one per page advance into a NON-~J2
+        # successor (the ~J2/VoiceStream advance returns Idle BEFORE
+        # the fire, map_msg.c:271-275) — so the engine consumes exactly
+        # sum(pages) - ~J2-successor positions of each shared array;
+        # the positions past that are data the engine never plays (the
+        # old union-of-the-whole-array law expected all of them).
+        # (2b) THE LIVE-INSTANCE RE-DISPLAY LAW (map_msg.c:74-77): a
+        # msg row re-calling a msgIdx whose prior display is STILL LIVE
+        # at the re-call contributes NO pages — `if (activeMapMsgIdx !=
+        # mapMsgIdx) isMsgStringSet = false` leaves the instance
+        # running. VERIFIED CASE (the W227 handoff's open question,
+        # computed): AQSH1's msg18@15 — the step-13 display's page 1
+        # carries ~J0(2.8) = 2.8 s while the case-13 timer window is
+        # (56-29)/16 = 1.6875 s (Event_CutsceneTimerAdvance.h:20-42),
+        # so the auto-advance to case 15 lands MID-PAGE-1: the engine
+        # CONTINUES the live instance (no re-INIT, no extra fire; the
+        # port's own walk shows the same law — census_w226 logs/AQSH1.
+        # log: msgIdx=18 live from step 13 through 15). The re-display
+        # rows of the 15-cutscene family (NURSE1 17@6, HSPTL2 28@24,
+        # CHRC 29@13/15/17, ...) are the same class (the W207
+        # hand-checks). The OPPOSITE (fresh re-INIT) class exists only
+        # when the prior display FINISHES before the re-call
+        # (map_msg.c:305-310 clears isMsgStringSet at SelectEntry0) —
+        # AMUSE2's msg47@4/@9 (the 1-page ~J0(1.0) finishes at ~1.7 s,
+        # before the case-7 re-call at 3.8 s — sh1_dms.c's W197
+        # sem_boot_audio_seed banner documents the same law), which is
+        # why AMUSE2's re-display row KEEPS its pages here. The
+        # per-case timing wave (the W222 class) replaces this table.
+        LIVE_CARRY_REDISPLAY = {("AQSH1", 18)}
+        seen_msgidx = set()
+        fires_by_arr = {}
+        for m in msgs_walked:
+            arr = m.get("audioArr")
+            if not arr:
+                continue
+            key = (m.get("fnGroup", 0), m.get("msgIdx"))
+            pages = m.get("pages") or []
+            n = len(pages)
+            for g in range(1, len(pages)):
+                if "~J2" in (pages[g] or ""):
+                    n -= 1       # the VoiceStream advance: no fire
+            if (name, m.get("msgIdx")) in LIVE_CARRY_REDISPLAY \
+                    and key in seen_msgidx:
+                n = 0           # the live-carried re-display: no pages
+            seen_msgidx.add(key)
+            fires_by_arr[arr] = fires_by_arr.get(arr, 0) + n
+        arrays = a.get("arrays") or {}
+        # (4) THE SPLIT-SECOND-HALF CONTINUATION SEED (the W197 law,
+        # sh1_dms.c's sem_boot_audio_seed — pinned by
+        # tools/tests/w197_amuse2_chain_test.py): AMUSE2B's standalone
+        # boot seeds the ONE machine cursor (&D_800EBA64) at 13 — the
+        # AMUSE2 half's 13 fires carry (the engine's single cursor
+        # never resets at the swap, map6_s04_2.c:2752) — so the
+        # expected positions are seed..seed+fires-1, not 0..fires-1.
+        SPLIT_SECOND_HALF_SEED = {"AMUSE2B": 13}
+        seed0 = SPLIT_SECOND_HALF_SEED.get(name, 0)
+        exp_xa = []
+        for arr, fires in sorted(fires_by_arr.items()):
+            vals = (arrays.get(arr) or {}).get("values") or []
+            for c in vals[seed0:seed0 + fires]:
+                if xa_family(c):
+                    exp_xa.append(c)
+        # (3) THE animTimers' OWN XA (the KITCHEN1 4731 class,
+        # map7_s02_2.c:1551 — the cap-if's SD_Call is a real engine
+        # fire the old msg/sfx-only law never expected)
+        for r in in_scope(a.get("animTimers")):
+            i = r.get("sfxId", -1)
+            if xa_family(i):
+                exp_xa.append(i)
         sfx = in_scope(a.get("sfxCalls"))
         xasfx = []
         for s in sfx:
             i = s.get("sfxId", 0)
             if xa_family(i) and i not in xasfx:
                 xasfx.append(i)
-        exp_xa = [c for c in cmds if xa_family(c)] + xasfx
+        exp_xa += xasfx
         # the steps the driver's switch owns (in-scope rows, steps >= 0)
         steps = set()
         for k in ("msgs", "sfxCalls", "charaStates", "animFlags",
@@ -380,6 +463,16 @@ def parse_probe(out, name):
 
 def parse_walk(out, err):
     """The walk's events — every count from the walk's OWN trace rows."""
+    # W233: PER-PASS COUNTING — the `--shot t=<budget>` fast-forward
+    # REPLAYS the cutscene after its END within the budget (probed:
+    # census_w226 logs/AMUSE1.log has TWO complete passes, END at
+    # :5729 and :8300), so the fire/msg/message counts inflate ~2x for
+    # early-enders. Slice the stdout at the FIRST walk END: every
+    # count below is the FIRST PASS, the engine's own single play
+    # (AMUSE1 46->23, LAST5 43->~21, GARAGE1 22->11).
+    m_end = END_RE.search(out)
+    if m_end:
+        out = out[:m_end.end()]
     steps = []                        # (step, fn) per tick, in order
     for m in STEPTRACE_RE.finditer(err):
         steps.append((int(m.group(1)), int(m.group(2))))
