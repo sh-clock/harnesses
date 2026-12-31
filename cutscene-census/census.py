@@ -96,6 +96,10 @@ RIP = os.environ.get("RIP", "/home/z/projects/SH/work/sh1_assets")
 SEM = os.environ.get("SEM") or os.path.join(
     POC, "tools", "driver_semantics.json")
 ANIM_TAB = os.path.join(POC, "tools", "cutscene_anim_status.json")
+# W227: the W181 per-step cadence table — each walk's OWN vb grid (the
+# 'NAME.fnGroup' rows carry the measured meanVB: the vblanks one tick
+# consumes on the 60 Hz vb clock)
+CADENCE_PATH = os.path.join(POC, "tools", "driver_cadence.json")
 ROOM_TAB = os.path.join(POC, "tools", "room_cutscene_table.json")
 WORK = os.environ.get("WORK", "/tmp/census_w207")
 
@@ -410,16 +414,18 @@ def parse_walk(out, err):
     sfx_stops = [int(a) for a in SFX_STOP_RE.findall(out)]
     sd_calls = [int(a) for a in SDCALL_RE.findall(out)]
     # the stall meter: the longest run of consecutive ticks on one step
-    best = (0, None)
+    # (W227: the run's fn group too — the stall seconds convert on the
+    # owning fn leg's own vb grid, walk_tick_hz below)
+    best = (0, None, None)
     run = 0
     cur = object()
-    for st, _fn in steps:
+    for st, fn in steps:
         if st == cur:
             run += 1
         else:
             cur, run = st, 1
         if run > best[0]:
-            best = (run, st)
+            best = (run, st, fn)
     distinct_steps = sorted({(fn, st) for st, fn in steps if st >= 0})
     msgidx_seen = sorted({int(m.group(4)) for m in
                           STEPTRACE_RE.finditer(err)
@@ -433,6 +439,7 @@ def parse_walk(out, err):
         "maxFn": max((fn for _, fn in steps), default=None),
         "maxStallTicks": best[0],
         "maxStallStep": best[1],
+        "maxStallFn": best[2],
         "msgs": msgs,
         "msgIdxSeen": msgidx_seen,
         "xaFired": xa_fired,
@@ -501,6 +508,38 @@ def census_one(name, vin, truth, budget, budget2, timeout, keep_logs):
 
 
 # ------------------------------------------------------------- diffing ----
+def walk_tick_hz(name, w):
+    """W227: each walk's OWN vb grid — the stall-seconds conversion.
+
+    The old metric divided ticks by a hardcoded 30 Hz, but the tick grid
+    is per walk: one tick consumes `meanVB` vblanks on the 60 Hz vb
+    clock is carried by the W181 cadence table (driver_cadence.json's
+    'NAME.fnGroup' rows): a leg WITH a row ticks at the triage-validated
+    30 Hz law; a fn leg with NO cadence row runs the 1-vb/60 Hz grid —
+    the W226 stall
+    correction's class: UFO5's fn1 wait measured 392 ticks = ONE 6.5 s
+    pass of the authored Q12(6.5) (map6_s02_2.c:714-718), which the old
+    ticks/30 read as a phantom 13.1 s "doubled wait" (refuted:
+    work/notes/STALL_triage.md + download/W226_stall_triage.md). A
+    driver with no cadence rows at all keeps the old nominal 30 Hz."""
+    try:
+        with open(CADENCE_PATH) as f:
+            cad = json.load(f)
+    except (OSError, ValueError):
+        return 30.0
+    row = cad.get("%s.%s" % (name, w.get("maxStallFn")))
+    if row is not None:
+        # the leg HAS a measured cadence row: the triage-validated 30 Hz
+        # law (every msg-hold row of the W226 stall table reconciled
+        # against its authored ~J page-timer sum at ticks/30, ±3 s) —
+        # the meanVB field is NOT a straight tick-rate converter and
+        # MUST NOT be divided into 60 (it would shift the verified rows)
+        return 30.0
+    if any(k.split(".")[0] == name for k in cad):
+        return 60.0            # this fn leg has no row: the 1-vb grid
+    return 30.0                # no cadence data at all: the old nominal
+
+
 def diff_row(name, truth, res):
     """The census's per-cutscene row: the walk's actuals beside the
     tables' expecteds.  THE DIFF IS THE OUTPUT."""
@@ -557,7 +596,7 @@ def diff_row(name, truth, res):
         "maxFn": w.get("maxFn"),
         "maxStallTicks": w.get("maxStallTicks"),
         "maxStallStep": w.get("maxStallStep"),
-        "maxStallS": (round(w["maxStallTicks"] / 30.0, 1)
+        "maxStallS": (round(w["maxStallTicks"] / walk_tick_hz(name, w), 1)
                       if w.get("maxStallTicks") is not None else None),
         "wallS": res.get("wallS"),
         "budget": res.get("budget"),
