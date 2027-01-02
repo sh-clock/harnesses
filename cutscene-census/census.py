@@ -266,6 +266,68 @@ def load_truth():
         msgs_walked = [m for m in msgs
                        if group_walked(m.get("fnGroup", 0))]
         msgs_arm_scope_skipped = len(msgs) - len(msgs_walked)
+        # W236: THE EXPECTED-SET LAW EXTENSION (the W234p census's three
+        # artifact classes, sample-verified per the AQSH1 lesson — the
+        # per-row verdicts in download/W236_census_class_verification.md):
+        # (1b) THE CHAIN-BRANCH SCOPE (the #1287 law): a fn group whose
+        # fn is the TRUE side of the master dispatcher's own flag branch
+        # (LAST12: `if (Savegame_EventFlagGet(EventFlag_449))
+        # func_800E3F30(); else { D_800F4805++; func_800E4714(); }`,
+        # map7_s03_3.c:5325-5339 — the driver's chain.branches[] rows)
+        # has NO default-walk surface: every savegame flag replays FALSE
+        # and the default walk runs the ELSE callee.
+        chain = a.get("chain") or {}
+        branch_true_fns = set()
+        for b in (chain.get("branches") or []):
+            if b.get("flag") and b.get("true"):
+                branch_true_fns.add(str(b["true"]).split(":")[-1])
+        def row_fn_short(r):
+            return (r.get("fn") or "").split(":")[-1]
+        def branch_in_scope(r):
+            return row_fn_short(r) not in branch_true_fns
+        # (1c) THE SAME-FN BRANCH-PAIR LAW (the W183-F4 law, sh1_dms.c
+        # sem_msg_at): two msg rows at one (fnGroup, step) in the SAME
+        # driver fn are one case body's if/else sites (GARAGE1 case 28,
+        # map5_s03_2.c:510-522 — the corpus's ONLY pair): the flags-FALSE
+        # default fires exactly ONE — the ELSE side, the LAST row.
+        by_pair = {}
+        for m in msgs_walked:
+            k = (m.get("fnGroup", 0), m.get("step"), row_fn_short(m))
+            by_pair.setdefault(k, []).append(m)
+        # (1d) THE GUARDED-STEPSET SKIP: a stepSet whose guard fires on
+        # the flags-FALSE side (the `!Savegame_EventFlagGet` form,
+        # map5_s03_2.c:374-381; or the else-of form, map7_s03_3.c:6845-
+        # 6853) jumps its open (step, target) range on the default walk
+        # — the steps between are never visited.  A POSITIVE-flag guard
+        # (UFO5 case 10, map6_s02_2.c func_800CFC34) is the opposite:
+        # the target is the flag-TRUE seam, unreachable by default.
+        skip_steps = set()          # (fnGroup, step) never walked
+        flag_tail = {}              # fnGroup -> first flag-TRUE step
+        for r in (a.get("stepSet") or []):
+            guard = r.get("guard") or ""
+            if "EventFlag" not in guard:
+                continue
+            st, tg, fg = r.get("step"), r.get("target"), r.get("fnGroup", 0)
+            if not isinstance(st, int) or not isinstance(tg, int):
+                continue
+            if ("!" in guard and "EventFlag" in guard) or "else (of" in guard:
+                for s in range(st + 1, tg):
+                    skip_steps.add((fg, s))
+            elif tg > st:
+                flag_tail[fg] = min(flag_tail.get(fg, tg), tg)
+        msgs_exp = []
+        for m in msgs_walked:
+            if not branch_in_scope(m):
+                continue
+            k = (m.get("fnGroup", 0), m.get("step"), row_fn_short(m))
+            grp = by_pair.get(k) or [m]
+            if len(grp) > 1 and m is not grp[-1]:
+                continue           # the if-side row: the ELSE covers it
+            if (m.get("fnGroup", 0), m.get("step")) in skip_steps:
+                continue
+            msgs_exp.append(m)
+        walked_groups = {gi for gi in range(max(len(fgs), 1))
+                         if group_walked(gi)}
         # (2) THE PAGE-CONSUMPTION PREFIX (events_util.c:564-578 +
         # map_msg.c:118-120/:277-283): one audioCmd fire per Finish
         # return — the INIT + one per page advance into a NON-~J2
@@ -376,28 +438,91 @@ def load_truth():
         at = anims.get(name) or {}
         arows = [r for r in (at.get("rows") or [])
                  if r.get("status", -1) is not None and r["status"] >= 0]
+        # W236: THE ANIM-SIDE SCOPING (the same laws as the msgs): the
+        # charaStates rows by fn-group walk + the chain-branch + the
+        # guarded-skip steps.  OPEN is the W99 special — the compiled
+        # full driver + sub-machine own the walk and the generator
+        # itself skips OPEN (gen_cutscene_drivers.py `if name == "OPEN":
+        # continue`); its sem rows live outside the sub-machine's step
+        # space (the walk visits [4,6..13], the rows sit at 3/5).
+        states_all = in_scope(a.get("charaStates"))
+        if name == "OPEN":
+            states_exp = []
+        else:
+            states_exp = [r for r in states_all
+                          if group_walked(r.get("fnGroup", 0)) and
+                          branch_in_scope(r) and
+                          (r.get("fnGroup", 0), r.get("step"))
+                          not in skip_steps]
+        oos_states = ({r.get("state") for r in states_all
+                       if r not in states_exp} -
+                      {r.get("state") for r in states_exp})
+        # the PLAYER schedule rows: a row whose state belongs ONLY to
+        # out-of-scope charaState rows inherits that scope (AQRM's 142 =
+        # the knob machine's, PARK's 168/167/162 = the other groups');
+        # the Good-path PLAYER rows with no charaState twin are the
+        # verified carve-out (LAST12's state 70, func_800E3F30's own
+        # EventFlag_449 branch — the same hand-verified-set precedent
+        # as LIVE_CARRY_REDISPLAY below).
+        ANIM_FLAG_SCOPE = {("LAST12", 70)}
+        anim_exp = [r for r in arows
+                    if r.get("state") not in oos_states and
+                    (name, r.get("state")) not in ANIM_FLAG_SCOPE]
+        # the NPC side: the anim table's npcSetStates are the SAME
+        # engine writes the charaStates carry (the two views) — resolve
+        # each row's target through its charaState twin, scope by the
+        # same laws + the container split (AMUSE2B: the second half's
+        # rows start at case 45 — the W197/W214 split, map6_s04_2.c:3018;
+        # cases 2/5/12/27 are the AMUSE2 half's, fired by AMUSE2's own
+        # walk), then dedupe to DISTINCT (target, state) pairs — the
+        # walk side counts distinct pairs, so the table's legitimate
+        # re-fires of one pair must collapse on the expected side too.
+        SPLIT_NPC_CASE = {"AMUSE2B": 45}
+        tgt_by_step_state = {(r.get("step"), r.get("state")):
+                             r.get("target") for r in states_all}
+        npc_exp_pairs = set()
+        for r in (at.get("npcSetStates") or []):
+            try:
+                case = int(r.get("case"))
+            except (TypeError, ValueError):
+                continue
+            if case < SPLIT_NPC_CASE.get(name, 0):
+                continue
+            if any((fg, case) in skip_steps for fg in range(len(fgs))):
+                continue
+            tgt = tgt_by_step_state.get((case, r.get("state")))
+            if tgt is None:
+                m2 = re.search(r"NPC_CHARA\((\d+)\)", r.get("chara") or "")
+                tgt = "NPC%s" % m2.group(1) if m2 else None
+            if tgt:
+                npc_exp_pairs.add((tgt, r.get("state")))
         truth[name] = {
             "primaryOverlay": primary,
             "overlays": a.get("overlays") or [],
             "msgsAll": len(msgs_all),
-            "msgs": len(msgs),
+            "msgs": len(msgs_exp),
             "msgsOutOfScope": len(msgs_all) - len(msgs),
             "msgRows": [(m.get("msgIdx"), m.get("step"),
-                         len(m.get("pages") or [])) for m in msgs],
+                         len(m.get("pages") or [])) for m in msgs_exp],
             "pages": sum(len(m.get("pages") or []) for m in msgs),
             "expXa": exp_xa,
             "sfxCalls": [(s.get("sfxId"), s.get("form"))
                          for s in sfx],
             "sfxCallsAll": len(a.get("sfxCalls") or []),
-            "charaStates": len(in_scope(a.get("charaStates"))),
+            "charaStates": len(states_exp),
             "charaStatesAll": len(a.get("charaStates") or []),
-            "animRows": len(arows),
-            "npcSetStates": len(at.get("npcSetStates") or []),
+            "animRows": len(anim_exp),
+            "npcSetStates": len(npc_exp_pairs),
             "camRows": (len(in_scope(a.get("camSets"))) +
                         len(in_scope(a.get("camShifts"))) +
                         len(in_scope(a.get("boneCams")))),
             "endMarkers": len(in_scope(a.get("stepReset"))),
             "fnGroups": len(fgs),
+            "walkedGroups": sorted(walked_groups),
+            "skipGates": [(r.get("stepLo"), r.get("stepHi"),
+                           r.get("target"))
+                          for r in in_scope(a.get("skipGates"))],
+            "flagTail": flag_tail,
             "truthSteps": sorted(steps),
         }
     # the authored-room context (room_cutscene_table.json)
@@ -474,8 +599,13 @@ def parse_walk(out, err):
     if m_end:
         out = out[:m_end.end()]
     steps = []                        # (step, fn) per tick, in order
-    for m in STEPTRACE_RE.finditer(err):
-        steps.append((int(m.group(1)), int(m.group(2))))
+    live_msg = {}          # W236: step -> the msgIdx LIVE there (the
+    for m in STEPTRACE_RE.finditer(err):   # steptrace's own msgIdx col)
+        st = int(m.group(1))
+        steps.append((st, int(m.group(2))))
+        mi = int(m.group(4))
+        if st >= 0 and mi >= 0:
+            live_msg.setdefault(st, set()).add(mi)
     ended = None
     end_step = None
     for m in END_RE.finditer(out):
@@ -535,6 +665,7 @@ def parse_walk(out, err):
         "maxStallFn": best[2],
         "msgs": msgs,
         "msgIdxSeen": msgidx_seen,
+        "liveMsgAt": live_msg,
         "xaFired": xa_fired,
         "xaDataOnly": xa_data,
         "readPast": readpast,
@@ -646,8 +777,23 @@ def diff_row(name, truth, res):
     extra_xa = [i for i in fired_xa if i not in exp_xa]
     msgs = w.get("msgs", [])
     exp_msgs = t.get("msgRows", [])
+    fired_pairs = [(a, b) for a, b in msgs]
+    # W236: THE LIVE-CARRY RE-DISPLAY CLASSIFICATION (map_msg.c:74-77 —
+    # the same msgIdx re-called while its display is STILL LIVE
+    # continues the instance: no re-INIT, no "msg N starts at step S"
+    # print; the W233 AQSH1-18 computed verification is the precedent,
+    # the W207 hand-checks named the 20-row family).  Evidence: the step
+    # VISITED and the walk's own steptrace shows that msgIdx LIVE there
+    # after an earlier start — the engine's own law, not a walk gap.
+    live = w.get("liveMsgAt") or {}
+    started = {a for a, _b in msgs}
+    carry_rows = [r for r in exp_msgs
+                  if (r[0], r[1]) not in fired_pairs
+                  and r[0] in started
+                  and r[0] in live.get(r[1], ())]
     miss_msgs = [r for r in exp_msgs
-                if (r[0], r[1]) not in [(a, b) for a, b in msgs]]
+                 if (r[0], r[1]) not in fired_pairs
+                 and r not in carry_rows]
     # the anim-status coverage: the PLAYER schedule table rows vs the
     # walk's distinct (step, status) writes.  The arm chain's own boot
     # write (status 52 at step <= 0, printed once per arm) is the boot
@@ -662,8 +808,33 @@ def diff_row(name, truth, res):
     visited = set(w.get("visitedSteps", []))
     tsteps = set(map(tuple, t.get("truthSteps", [])))
     maxvis = max((s for _f, s in visited), default=None)
-    tail_missing = sorted({s for _f, s in tsteps
-                           if maxvis is not None and s > maxvis})
+    # W236: THE TAIL CLASSES — a step past the walk's END is NOT a gap
+    # when the ENGINE's own default walk cannot reach it: the Pad-skip
+    # gate's target range (the gate's [stepLo, stepHi) window was armed
+    # during the walk — maxvis >= stepLo — and the headless walk never
+    # presses; the truthSteps note above already admits the range is
+    # press-only), a savegame-flag seam (the positive-flag stepSet
+    # target, UFO5 case 10), or a non-walked fn group (the W233 law).
+    skip_tgts = [tg for (lo, _hi, tg) in (t.get("skipGates") or [])
+                 if maxvis is not None and maxvis >= lo and
+                 isinstance(tg, int) and tg > maxvis]
+    flag_t = t.get("flagTail") or {}
+    walked = set(t.get("walkedGroups") or [])
+    tail_skip_l, tail_flag_l, tail_missing = [], [], []
+    for _f, s in tsteps:
+        if maxvis is None or s <= maxvis:
+            continue
+        if any(tg <= s for tg in skip_tgts):
+            tail_skip_l.append(s)
+        elif _f not in walked:
+            tail_flag_l.append(s)
+        elif _f in flag_t and s >= flag_t[_f]:
+            tail_flag_l.append(s)
+        else:
+            tail_missing.append(s)
+    tail_skip = sorted(set(tail_skip_l))
+    tail_flag = sorted(set(tail_flag_l))
+    tail_missing = sorted(set(tail_missing))
     unfired_steps = sorted({s for _f, s in tsteps - visited})
     row = {
         "name": name,
@@ -702,6 +873,7 @@ def diff_row(name, truth, res):
         "msgsFired": len(msgs),
         "msgsMissing": len(miss_msgs),
         "msgsMissingRows": miss_msgs,
+        "msgsCarryRows": carry_rows,
         "xaExpected": len(exp_xa),
         "xaFired": len(fired_xa),
         "xaAudible": len(w.get("xaFired", [])),
@@ -739,6 +911,8 @@ def diff_row(name, truth, res):
         "stepsOwned": len(tsteps),
         "stepsVisited": len(visited & tsteps),
         "stepsUnfired": unfired_steps,
+        "tailSkip": tail_skip,
+        "tailFlag": tail_flag,
         "tailMissing": tail_missing,
         "fnGroups": t.get("fnGroups"),
         "endMarkers": t.get("endMarkers"),
